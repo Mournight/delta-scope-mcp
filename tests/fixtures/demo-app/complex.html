@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeltaScope 复杂测试页面</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; overflow-x: hidden; }
+
+/* ─── Header with sticky ─── */
+.header {
+  position: sticky; top: 0; z-index: 100;
+  background: linear-gradient(135deg, #1e293b, #334155);
+  padding: 16px 24px; display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 2px solid #3b82f6; transition: box-shadow 0.3s;
+}
+.header.scrolled { box-shadow: 0 4px 20px rgba(59,130,246,0.3); }
+.logo { font-size: 24px; font-weight: 700; background: linear-gradient(90deg, #3b82f6, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.nav { display: flex; gap: 12px; }
+.nav-btn {
+  padding: 8px 16px; border: 1px solid #475569; border-radius: 8px; background: transparent;
+  color: #94a3b8; cursor: pointer; transition: all 0.2s; font-size: 14px;
+}
+.nav-btn:hover { background: #3b82f6; color: white; border-color: #3b82f6; transform: translateY(-1px); }
+.nav-btn.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+
+/* ─── Main layout ─── */
+.main { display: flex; min-height: calc(100vh - 64px); }
+.sidebar {
+  width: 280px; background: #1e293b; border-right: 1px solid #334155;
+  padding: 16px; overflow-y: auto; flex-shrink: 0;
+}
+.content { flex: 1; padding: 24px; overflow-y: auto; }
+
+/* ─── Sidebar items ─── */
+.sidebar-section { margin-bottom: 20px; }
+.sidebar-title { font-size: 12px; text-transform: uppercase; color: #64748b; margin-bottom: 8px; letter-spacing: 1px; }
+.sidebar-item {
+  padding: 10px 12px; border-radius: 8px; cursor: pointer;
+  transition: all 0.2s; margin-bottom: 4px; font-size: 14px;
+}
+.sidebar-item:hover { background: #334155; }
+.sidebar-item.active { background: #3b82f6; color: white; }
+
+/* ─── Card grid ─── */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.card {
+  background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+  padding: 20px; transition: all 0.3s; position: relative; overflow: hidden;
+}
+.card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, #3b82f6, #8b5cf6); transform: scaleX(0);
+  transform-origin: left; transition: transform 0.3s;
+}
+.card:hover { border-color: #3b82f6; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+.card:hover::before { transform: scaleX(1); }
+.card-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+.card-desc { font-size: 13px; color: #94a3b8; line-height: 1.5; }
+.card-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px;
+  margin-top: 8px; font-weight: 500;
+}
+.badge-blue { background: rgba(59,130,246,0.2); color: #60a5fa; }
+.badge-green { background: rgba(34,197,94,0.2); color: #4ade80; }
+.badge-yellow { background: rgba(234,179,8,0.2); color: #facc15; }
+
+/* ─── Accordion ─── */
+.accordion { margin-bottom: 24px; }
+.accordion-item { border: 1px solid #334155; border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+.accordion-header {
+  padding: 14px 16px; cursor: pointer; display: flex; justify-content: space-between;
+  align-items: center; background: #1e293b; transition: background 0.2s;
+}
+.accordion-header:hover { background: #334155; }
+.accordion-arrow { transition: transform 0.3s; font-size: 12px; }
+.accordion-item.open .accordion-arrow { transform: rotate(180deg); }
+.accordion-body {
+  max-height: 0; overflow: hidden; transition: max-height 0.4s ease, opacity 0.3s;
+  opacity: 0; padding: 0 16px;
+}
+.accordion-item.open .accordion-body { max-height: 300px; opacity: 1; padding: 16px; }
+
+/* ─── Modal ─── */
+.modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000;
+  background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.active { opacity: 1; pointer-events: auto; }
+.modal {
+  background: #1e293b; border: 1px solid #475569; border-radius: 16px;
+  padding: 28px; width: 90%; max-width: 520px;
+  transform: scale(0.9) translateY(20px); transition: transform 0.3s;
+}
+.modal-overlay.active .modal { transform: scale(1) translateY(0); }
+.modal-title { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+.modal-text { color: #94a3b8; line-height: 1.6; margin-bottom: 20px; }
+.modal-actions { display: flex; gap: 12px; justify-content: flex-end; }
+.btn {
+  padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer;
+  font-size: 14px; font-weight: 500; transition: all 0.2s;
+}
+.btn-primary { background: #3b82f6; color: white; }
+.btn-primary:hover { background: #2563eb; }
+.btn-ghost { background: transparent; color: #94a3b8; border: 1px solid #475569; }
+.btn-ghost:hover { background: #334155; }
+
+/* ─── Drawer ─── */
+.drawer-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 999;
+  background: rgba(0,0,0,0.4); opacity: 0; pointer-events: none; transition: opacity 0.3s;
+}
+.drawer-overlay.active { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed; top: 0; right: -360px; width: 360px; height: 100%; z-index: 1000;
+  background: #1e293b; border-left: 1px solid #334155; padding: 24px;
+  transition: right 0.4s cubic-bezier(0.16, 1, 0.3, 1); overflow-y: auto;
+}
+.drawer.active { right: 0; }
+
+/* ─── Toast ─── */
+.toast-container { position: fixed; top: 80px; right: 24px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  padding: 12px 20px; border-radius: 8px; font-size: 14px;
+  transform: translateX(120%); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  max-width: 320px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+.toast.show { transform: translateX(0); }
+.toast-success { background: #065f46; border: 1px solid #059669; color: #6ee7b7; }
+.toast-error { background: #7f1d1d; border: 1px solid #dc2626; color: #fca5a5; }
+.toast-info { background: #1e3a5f; border: 1px solid #3b82f6; color: #93c5fd; }
+
+/* ─── Tabs ─── */
+.tabs { margin-bottom: 24px; }
+.tab-list { display: flex; border-bottom: 2px solid #334155; margin-bottom: 16px; }
+.tab-btn {
+  padding: 10px 20px; background: transparent; border: none; color: #64748b;
+  cursor: pointer; font-size: 14px; position: relative; transition: color 0.2s;
+}
+.tab-btn.active { color: #3b82f6; }
+.tab-btn.active::after {
+  content: ''; position: absolute; bottom: -2px; left: 0; right: 0;
+  height: 2px; background: #3b82f6;
+}
+.tab-panel { display: none; animation: fadeIn 0.3s; }
+.tab-panel.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ─── Infinite list ─── */
+.infinite-list { max-height: 300px; overflow-y: auto; border: 1px solid #334155; border-radius: 8px; }
+.list-item {
+  padding: 12px 16px; border-bottom: 1px solid #1e293b;
+  display: flex; align-items: center; gap: 12px; transition: background 0.2s;
+}
+.list-item:hover { background: #334155; }
+.list-avatar {
+  width: 36px; height: 36px; border-radius: 50%; background: #3b82f6;
+  display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px;
+}
+.list-info { flex: 1; }
+.list-name { font-size: 14px; font-weight: 500; }
+.list-sub { font-size: 12px; color: #64748b; }
+.loading-spinner {
+  padding: 16px; text-align: center; color: #64748b;
+}
+.loading-spinner::after { content: '⏳ 加载中...'; animation: pulse 1s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* ─── Skeleton ─── */
+.skeleton { background: #334155; border-radius: 8px; animation: shimmer 1.5s infinite; }
+.skeleton-text { height: 16px; margin-bottom: 8px; }
+.skeleton-title { height: 24px; width: 60%; margin-bottom: 12px; }
+.skeleton-avatar { width: 48px; height: 48px; border-radius: 50%; }
+@keyframes shimmer { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+/* ─── Progress bar ─── */
+.progress-bar { height: 6px; background: #334155; border-radius: 3px; overflow: hidden; margin: 12px 0; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #8b5cf6); border-radius: 3px; transition: width 0.5s; }
+
+/* ─── Floating action button ─── */
+.fab {
+  position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px;
+  border-radius: 50%; background: #3b82f6; border: none; color: white;
+  font-size: 24px; cursor: pointer; z-index: 100;
+  box-shadow: 0 4px 12px rgba(59,130,246,0.4);
+  transition: all 0.3s; display: flex; align-items: center; justify-content: center;
+}
+.fab:hover { transform: scale(1.1) rotate(90deg); background: #2563eb; }
+
+/* ─── Overlay layers ─── */
+.layer-stack { position: relative; height: 200px; margin: 24px 0; }
+.layer {
+  position: absolute; border-radius: 8px; padding: 12px; font-size: 13px;
+  transition: all 0.3s;
+}
+.layer-1 { top: 0; left: 0; width: 200px; height: 80px; background: rgba(59,130,246,0.3); z-index: 10; border: 1px solid #3b82f6; }
+.layer-2 { top: 30px; left: 100px; width: 200px; height: 80px; background: rgba(139,92,246,0.3); z-index: 20; border: 1px solid #8b5cf6; }
+.layer-3 { top: 60px; left: 200px; width: 200px; height: 80px; background: rgba(236,72,153,0.3); z-index: 30; border: 1px solid #ec4899; }
+
+/* ─── Animated elements ─── */
+.pulse-ring {
+  width: 60px; height: 60px; border-radius: 50%; background: #3b82f6;
+  display: flex; align-items: center; justify-content: center; position: relative;
+  margin: 24px auto;
+}
+.pulse-ring::before, .pulse-ring::after {
+  content: ''; position: absolute; inset: -8px; border-radius: 50%;
+  border: 2px solid #3b82f6; animation: pulseRing 2s infinite;
+}
+.pulse-ring::after { animation-delay: 1s; }
+@keyframes pulseRing { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+
+.slide-in { opacity: 0; transform: translateY(30px); transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+.slide-in.visible { opacity: 1; transform: translateY(0); }
+
+/* ─── Form ─── */
+.form-group { margin-bottom: 16px; }
+.form-label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+.form-input {
+  width: 100%; padding: 10px 12px; background: #0f172a; border: 1px solid #334155;
+  border-radius: 8px; color: #e2e8f0; font-size: 14px; transition: border-color 0.2s;
+}
+.form-input:focus { outline: none; border-color: #3b82f6; }
+.form-input.error { border-color: #ef4444; }
+.form-error { font-size: 12px; color: #ef4444; margin-top: 4px; display: none; }
+.form-input.error + .form-error { display: block; }
+
+/* ─── Scroll container ─── */
+.scroll-demo {
+  height: 200px; overflow-y: auto; border: 1px solid #334155; border-radius: 8px; padding: 16px;
+}
+.scroll-content { height: 800px; background: linear-gradient(to bottom, #1e293b, #0f172a); }
+</style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="header" role="banner" data-testid="main-header">
+    <div class="logo" data-testid="logo">DeltaScope</div>
+    <nav class="nav" role="navigation" data-testid="main-nav">
+      <button class="nav-btn active" data-testid="nav-dashboard" role="tab" aria-selected="true">仪表盘</button>
+      <button class="nav-btn" data-testid="nav-components" role="tab" aria-selected="false">组件</button>
+      <button class="nav-btn" data-testid="nav-settings" role="tab" aria-selected="false">设置</button>
+    </nav>
+    <button class="btn btn-primary" data-testid="open-modal-btn" style="padding:6px 14px;font-size:13px">打开弹窗</button>
+  </header>
+
+  <div class="main">
+    <!-- Sidebar -->
+    <aside class="sidebar" role="complementary" data-testid="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">导航</div>
+        <div class="sidebar-item active" data-testid="side-overview">概览</div>
+        <div class="sidebar-item" data-testid="side-analytics">分析</div>
+        <div class="sidebar-item" data-testid="side-reports">报告</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">工具</div>
+        <div class="sidebar-item" data-testid="side-accordion">手风琴</div>
+        <div class="sidebar-item" data-testid="side-tabs">标签页</div>
+        <div class="sidebar-item" data-testid="side-list">无限列表</div>
+        <div class="sidebar-item" data-testid="side-layers">图层堆叠</div>
+      </div>
+    </aside>
+
+    <!-- Content -->
+    <main class="content" role="main" data-testid="main-content">
+      <!-- Card grid -->
+      <div class="card-grid" data-testid="card-grid">
+        <div class="card" data-testid="card-1">
+          <div class="card-title">动画追踪</div>
+          <div class="card-desc">实时捕获 CSS 动画、Web Animations API 和 transition 变化</div>
+          <span class="card-badge badge-blue">核心特性</span>
+        </div>
+        <div class="card" data-testid="card-2">
+          <div class="card-title">布局稳定性</div>
+          <div class="card-desc">检测 CLS 布局位移，定位导致页面抖动的元素</div>
+          <span class="card-badge badge-green">性能</span>
+        </div>
+        <div class="card" data-testid="card-3">
+          <div class="card-title">异常归因</div>
+          <div class="card-desc">8 类前端动态异常自动检测，含置信度和修复建议</div>
+          <span class="card-badge badge-yellow">AI 增强</span>
+        </div>
+        <div class="card" data-testid="card-4">
+          <div class="card-title">聚焦订阅</div>
+          <div class="card-desc">只追踪关心的元素，节省 token 消耗</div>
+          <span class="card-badge badge-blue">效率</span>
+        </div>
+      </div>
+
+      <!-- Accordion -->
+      <div class="accordion" data-testid="accordion">
+        <div class="accordion-item" data-testid="acc-1">
+          <div class="accordion-header" role="button" aria-expanded="false" data-testid="acc-header-1">
+            <span>什么是 DeltaScope？</span>
+            <span class="accordion-arrow">▼</span>
+          </div>
+          <div class="accordion-body" data-testid="acc-body-1">
+            DeltaScope 是面向文本模型的前端动态调试 MCP，让不支持图像输入的模型也能理解前端动态行为。通过初始静态界面图谱 + 后续增量 delta + 聚焦订阅追踪的方式工作。
+          </div>
+        </div>
+        <div class="accordion-item" data-testid="acc-2">
+          <div class="accordion-header" role="button" aria-expanded="false" data-testid="acc-header-2">
+            <span>如何使用聚焦订阅？</span>
+            <span class="accordion-arrow">▼</span>
+          </div>
+          <div class="accordion-body" data-testid="acc-body-2">
+            调用 focus_set 设置你关心的元素，系统会自动扩展关联节点（父容器、兄弟、覆盖层）。之后的时间线只输出焦点区域的语义事件。
+          </div>
+        </div>
+        <div class="accordion-item" data-testid="acc-3">
+          <div class="accordion-header" role="button" aria-expanded="false" data-testid="acc-header-3">
+            <span>支持哪些异常检测？</span>
+            <span class="accordion-arrow">▼</span>
+          </div>
+          <div class="accordion-body" data-testid="acc-body-3">
+            8 类：可见性异常、几何异常、堆叠遮挡、动画不匹配、布局不稳定、主线程卡顿、滚动关联问题、状态渲染不一致。
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs" data-testid="tabs">
+        <div class="tab-list" role="tablist">
+          <button class="tab-btn active" role="tab" data-testid="tab-1" aria-selected="true">概览</button>
+          <button class="tab-btn" role="tab" data-testid="tab-2" aria-selected="false">详情</button>
+          <button class="tab-btn" role="tab" data-testid="tab-3" aria-selected="false">配置</button>
+        </div>
+        <div class="tab-panel active" role="tabpanel" data-testid="panel-1">
+          <p>这是概览面板，展示核心指标和趋势。</p>
+          <div class="progress-bar" data-testid="progress-1"><div class="progress-fill" style="width:65%"></div></div>
+        </div>
+        <div class="tab-panel" role="tabpanel" data-testid="panel-2">
+          <p>这是详情面板，展示详细数据和图表。</p>
+          <div class="form-group">
+            <label class="form-label">搜索</label>
+            <input class="form-input" data-testid="search-input" placeholder="输入关键词..." />
+          </div>
+        </div>
+        <div class="tab-panel" role="tabpanel" data-testid="panel-3">
+          <p>这是配置面板，可调整参数。</p>
+          <div class="form-group">
+            <label class="form-label">阈值</label>
+            <input class="form-input" type="number" data-testid="threshold-input" value="0.1" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Layer stack -->
+      <h3 style="margin: 20px 0 12px">图层堆叠</h3>
+      <div class="layer-stack" data-testid="layer-stack">
+        <div class="layer layer-1" data-testid="layer-1">z-index: 10</div>
+        <div class="layer layer-2" data-testid="layer-2">z-index: 20</div>
+        <div class="layer layer-3" data-testid="layer-3">z-index: 30</div>
+      </div>
+
+      <!-- Infinite list -->
+      <h3 style="margin: 20px 0 12px">无限滚动列表</h3>
+      <div class="infinite-list" data-testid="infinite-list">
+        <div id="list-content"></div>
+        <div class="loading-spinner" id="list-loading" data-testid="list-loading"></div>
+      </div>
+
+      <!-- Scroll demo -->
+      <h3 style="margin: 20px 0 12px">滚动容器</h3>
+      <div class="scroll-demo" data-testid="scroll-demo">
+        <div class="scroll-content" data-testid="scroll-content">
+          <p style="padding:20px;color:#64748b">滚动内容区域 - 高度 800px</p>
+        </div>
+      </div>
+
+      <!-- Pulse animation -->
+      <div class="pulse-ring" data-testid="pulse-ring">🔔</div>
+
+      <!-- Slide-in elements -->
+      <div class="slide-in" data-testid="slide-1" style="background:#1e293b;padding:16px;border-radius:8px;margin:12px 0">
+        渐入元素 1 - 向上滑入动画
+      </div>
+      <div class="slide-in" data-testid="slide-2" style="background:#1e293b;padding:16px;border-radius:8px;margin:12px 0">
+        渐入元素 2 - 延迟滑入
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal overlay -->
+  <div class="modal-overlay" data-testid="modal-overlay">
+    <div class="modal" data-testid="modal" role="dialog" aria-label="确认操作">
+      <div class="modal-title" data-testid="modal-title">确认操作</div>
+      <div class="modal-text" data-testid="modal-text">你确定要执行此操作吗？此操作不可撤销。</div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" data-testid="modal-cancel">取消</button>
+        <button class="btn btn-primary" data-testid="modal-confirm">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawer -->
+  <div class="drawer-overlay" data-testid="drawer-overlay"></div>
+  <div class="drawer" data-testid="drawer" role="complementary" aria-label="侧边抽屉">
+    <h3 style="margin-bottom:16px">通知中心</h3>
+    <div data-testid="drawer-content">
+      <div style="padding:12px;border-bottom:1px solid #334155">新功能：聚焦订阅已上线</div>
+      <div style="padding:12px;border-bottom:1px solid #334155">修复：布局位移检测更准确</div>
+      <div style="padding:12px">更新：动画追踪支持 Web Animations API</div>
+    </div>
+    <button class="btn btn-ghost" data-testid="drawer-close" style="margin-top:16px;width:100%">关闭</button>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container" data-testid="toast-container"></div>
+
+  <!-- FAB -->
+  <button class="fab" data-testid="fab" aria-label="新建">+</button>
+
+<script>
+// ─── Accordion ───
+document.querySelectorAll('.accordion-header').forEach(header => {
+  header.addEventListener('click', () => {
+    const item = header.parentElement;
+    const isOpen = item.classList.contains('open');
+    // 关闭所有
+    document.querySelectorAll('.accordion-item').forEach(i => i.classList.remove('open'));
+    if (!isOpen) item.classList.add('open');
+    header.setAttribute('aria-expanded', !isOpen);
+  });
+});
+
+// ─── Modal ───
+const modalOverlay = document.querySelector('[data-testid="modal-overlay"]');
+document.querySelector('[data-testid="open-modal-btn"]').addEventListener('click', () => {
+  modalOverlay.classList.add('active');
+});
+document.querySelector('[data-testid="modal-cancel"]').addEventListener('click', () => {
+  modalOverlay.classList.remove('active');
+  showToast('操作已取消', 'info');
+});
+document.querySelector('[data-testid="modal-confirm"]').addEventListener('click', () => {
+  modalOverlay.classList.remove('active');
+  showToast('操作已确认', 'success');
+});
+
+// ─── Drawer ───
+const drawerOverlay = document.querySelector('[data-testid="drawer-overlay"]');
+const drawer = document.querySelector('[data-testid="drawer"]');
+document.querySelector('[data-testid="fab"]').addEventListener('click', () => {
+  drawer.classList.add('active');
+  drawerOverlay.classList.add('active');
+});
+document.querySelector('[data-testid="drawer-close"]').addEventListener('click', () => {
+  drawer.classList.remove('active');
+  drawerOverlay.classList.remove('active');
+});
+drawerOverlay.addEventListener('click', () => {
+  drawer.classList.remove('active');
+  drawerOverlay.classList.remove('active');
+});
+
+// ─── Tabs ───
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const idx = Array.from(btn.parentElement.children).indexOf(btn);
+    document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+    document.querySelectorAll('.tab-panel')[idx]?.classList.add('active');
+  });
+});
+
+// ─── Nav ───
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+  });
+});
+
+// ─── Sidebar ───
+document.querySelectorAll('.sidebar-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+  });
+});
+
+// ─── Toast ───
+function showToast(message, type = 'info') {
+  const container = document.querySelector('[data-testid="toast-container"]');
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  toast.setAttribute('data-testid', `toast-${Date.now()}`);
+  container.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 400);
+  }, 3000);
+}
+
+// ─── Infinite list ───
+let listPage = 0;
+function loadListItems() {
+  const content = document.getElementById('list-content');
+  const loading = document.getElementById('list-loading');
+  loading.style.display = 'block';
+  setTimeout(() => {
+    for (let i = 0; i < 20; i++) {
+      const idx = listPage * 20 + i;
+      const item = document.createElement('div');
+      item.className = 'list-item';
+      item.setAttribute('data-testid', `list-item-${idx}`);
+      item.innerHTML = `
+        <div class="list-avatar">${String.fromCharCode(65 + (idx % 26))}</div>
+        <div class="list-info">
+          <div class="list-name">用户 ${idx + 1}</div>
+          <div class="list-sub">最后活跃: ${Math.floor(Math.random() * 60)} 分钟前</div>
+        </div>
+      `;
+      content.appendChild(item);
+    }
+    listPage++;
+    loading.style.display = 'none';
+  }, 500);
+}
+
+const listEl = document.querySelector('[data-testid="infinite-list"]');
+loadListItems();
+listEl.addEventListener('scroll', () => {
+  if (listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 50) {
+    loadListItems();
+  }
+});
+
+// ─── Sticky header shadow ───
+window.addEventListener('scroll', () => {
+  const header = document.querySelector('.header');
+  if (window.scrollY > 10) header.classList.add('scrolled');
+  else header.classList.remove('scrolled');
+});
+
+// ─── Slide-in animation on scroll ───
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.slide-in').forEach(el => observer.observe(el));
+
+// ─── Progress bar animation ───
+setInterval(() => {
+  const fill = document.querySelector('.progress-fill');
+  const current = parseFloat(fill.style.width);
+  fill.style.width = ((current + 2) % 100) + '%';
+}, 1000);
+</script>
+</body>
+</html>

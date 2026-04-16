@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "delta-scope": {
+      "command": "delta-scope"
+    }
+  }
+}
