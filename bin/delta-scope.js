@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * DeltaScope MCP 启动入口
- * 支持 tsx 直接运行 TS 源码，或运行编译后的 dist/index.js
+ * npm 安装版 → 直接运行 dist/index.js
+ * 开发版（无 dist）→ fallback 到 tsx 运行 src/index.ts
  */
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,16 +11,13 @@ import { spawn } from 'node:child_process';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(__dirname, '..');
-
-// 优先使用编译产物，否则 fallback 到 tsx 运行源码
 const distEntry = resolve(pkgRoot, 'dist', 'index.js');
-const srcEntry = resolve(pkgRoot, 'src', 'index.ts');
 
 if (existsSync(distEntry)) {
-  // 编译产物存在 → 直接用 node 运行
-  import(distEntry);
+  await import(distEntry);
 } else {
-  // 无编译产物 → 用 tsx 运行 TS 源码
+  // 开发模式：无编译产物时用 tsx 运行 TS 源码
+  const srcEntry = resolve(pkgRoot, 'src', 'index.ts');
   const child = spawn('npx', ['tsx', srcEntry], {
     stdio: 'inherit',
     cwd: pkgRoot,

@@ -75,7 +75,7 @@
 
 ```bash
 # 克隆并安装依赖
-git clone <repo-url> delta-scope && cd delta-scope
+git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
 npm install
 
 # 安装 Playwright 浏览器（首次必须）
@@ -94,34 +94,42 @@ npm run typecheck
 
 ## MCP 客户端配置
 
-DeltaScope 是 stdio 传输的 MCP 服务器。安装后 `delta-scope` 命令全局可用，**无需写死路径**。
+DeltaScope 是 stdio 传输的 MCP 服务器，支持两种安装方式。
 
-### 前置步骤
+### 方式一：npm 全局安装（推荐，零路径配置）
 
 ```bash
-cd delta-scope
+npm install -g delta-scope
+npx playwright install chromium   # 首次必须安装浏览器
+```
+
+安装后 `delta-scope` 命令全局可用，所有客户端配置只需一行：
+
+```json
+{ "mcpServers": { "delta-scope": { "command": "delta-scope" } } }
+```
+
+### 方式二：从源码安装
+
+```bash
+git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
 npm install
-npx playwright install chromium   # 首次必须
-npm link                           # 注册全局命令 delta-scope
+npx playwright install chromium
+npm link    # 注册全局命令 delta-scope
 ```
 
-> `npm link` 后，`delta-scope` 命令在任意目录可用。它会自动检测编译产物（`dist/`），不存在时 fallback 到 `tsx` 运行 TS 源码。
+> `npm link` 后效果同全局安装，`delta-scope` 命令在任意目录可用。
 
-### Claude Code
+### 客户端配置
 
-**方式一：命令行（推荐）**
+#### Claude Code
 
 ```bash
-# 项目级（写入 .mcp.json，可提交 Git 共享给团队）
+# 命令行添加（推荐）
 claude mcp add --transport stdio --scope project delta-scope -- delta-scope
-
-# 用户级（全局可用）
-claude mcp add --transport stdio --scope user delta-scope -- delta-scope
 ```
 
-**方式二：手动编辑配置文件**
-
-项目级 `.mcp.json`（放在项目根目录）：
+或手动编辑项目级 `.mcp.json`：
 
 ```json
 {
@@ -133,23 +141,7 @@ claude mcp add --transport stdio --scope user delta-scope -- delta-scope
 }
 ```
 
-用户级 `~/.claude.json`：
-
-```json
-{
-  "projects": {
-    "/your/project/path": {
-      "mcpServers": {
-        "delta-scope": {
-          "command": "delta-scope"
-        }
-      }
-    }
-  }
-}
-```
-
-### Claude Desktop
+#### Claude Desktop
 
 编辑 `claude_desktop_config.json`：
 
@@ -166,7 +158,7 @@ claude mcp add --transport stdio --scope user delta-scope -- delta-scope
 }
 ```
 
-### Cursor
+#### Cursor
 
 项目根目录 `.cursor/mcp.json`：
 
@@ -180,7 +172,7 @@ claude mcp add --transport stdio --scope user delta-scope -- delta-scope
 }
 ```
 
-### VS Code (Copilot / Continue)
+#### VS Code (Copilot / Continue)
 
 `settings.json`：
 
@@ -193,24 +185,6 @@ claude mcp add --transport stdio --scope user delta-scope -- delta-scope
   }
 }
 ```
-
-### 未 npm link 的替代方案
-
-如果不想 `npm link`，也可直接用 `npx` 从源码运行（需写项目路径）：
-
-```json
-{
-  "mcpServers": {
-    "delta-scope": {
-      "command": "npx",
-      "args": ["tsx", "src/index.ts"],
-      "cwd": "/path/to/delta-scope"
-    }
-  }
-}
-```
-
-> 💡 `.mcp.json` 支持环境变量展开：`"cwd": "${PROJECT_ROOT}/delta-scope"`
 
 ### 验证连接
 

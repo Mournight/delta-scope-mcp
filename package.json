@@ -9,17 +9,32 @@
   },
   "files": [
     "bin/",
-    "dist/",
-    "src/",
-    "esbuild.inject.mjs",
-    "tsconfig.json",
-    "tsconfig.inject.json"
+    "dist/"
   ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "browser-automation",
+    "playwright",
+    "frontend-debugging",
+    "delta",
+    "timeline",
+    "anomaly-detection"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mournight/delta-scope-mcp.git"
+  },
+  "homepage": "https://github.com/Mournight/delta-scope-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/Mournight/delta-scope-mcp/issues"
+  },
   "scripts": {
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "build:inject": "node esbuild.inject.mjs",
     "build": "tsc && npm run build:inject",
+    "prepublishOnly": "npm run build",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit/",
     "test:integration": "vitest run tests/integration/",
@@ -28,15 +43,11 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
     "zod": "^3.25.0",
-    "playwright": "^1.52.0",
     "rrweb": "^1.1.3",
     "pino": "^9.6.0"
   },
   "peerDependencies": {
-    "tsx": "^4.19.0"
-  },
-  "peerDependenciesMeta": {
-    "tsx": { "optional": true }
+    "playwright": "^1.52.0"
   },
   "devDependencies": {
     "typescript": "^5.8.0",
