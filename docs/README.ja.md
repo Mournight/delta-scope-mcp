@@ -12,69 +12,6 @@
 - **差分 delta** → `timeline_get_delta` が意味イベントタイムラインを出力
 - **フォーカス追跡** → `focus_set` で関心要素のみ追跡、トークン節約
 
-## ワークフロー
-
-```
-1. session_create     → ブラウザセッション作成
-2. page_open          → 対象ページを開く
-3. page_map           → ページ構造マップを取得
-4. focus_set          → フォーカス対象を設定
-5. timeline_start     → 録画開始
-6. page_action        → アクション実行（click / hover / type / scroll / keydown）
-7. timeline_stop      → 録画停止＆コンパイル
-8. timeline_get_delta → 意味差分を取得
-9. timeline_get_anomalies → 異常リストを取得
-```
-
-## MCP ツール（23 個）
-
-| ツール | 説明 |
-|--------|------|
-| `version` | バージョン情報 |
-| `status` | サービス状態 |
-| `session_create` | isolated モード Chromium セッション作成 |
-| `session_attach` | 既存 Chromium にアタッチ（CDP エンドポイント） |
-| `session_list` | アクティブセッション一覧 |
-| `session_close` | セッション終了 |
-| `page_open` | URL を開く |
-| `page_reload` | ページリロード |
-| `page_map` | ページ構造マップ出力 |
-| `element_search` | マルチモード要素検索（semantic / selector / text / relation） |
-| `element_inspect` | 要素詳細ステータス（rect / visible / styles / animations） |
-| `focus_set` | フォーカス対象設定 |
-| `focus_add` | フォーカス対象追加 |
-| `focus_clear` | フォーカスクリア |
-| `focus_preview` | フォーカス範囲プレビュー |
-| `timeline_start` | タイムウィンドウ開始 |
-| `page_action` | アクション実行 |
-| `timeline_stop` | 録画停止＆コンパイル |
-| `timeline_sample` | 中間サンプリング |
-| `timeline_get_delta` | 意味差分取得 |
-| `timeline_get_anomalies` | 異常リスト取得 |
-| `timeline_get_keyframes` | キーフレームインデックス取得 |
-| `timeline_export_bundle` | バンドルエクスポート |
-
-## 8 種類の異常検出
-
-1. **visibility_anomaly** — マウント後も長時間不可視
-2. **geometry_anomaly** — rect サイズが 0 または位置ずれ
-3. **stacking_anomaly** — 高 z-index に遮蔽
-4. **animation_mismatch** — アニメーション起動してもスタイル変化なし
-5. **layout_instability** — CLS > 0.1
-6. **main_thread_jank** — longtask > 200ms
-7. **scroll_linked_issue** — スクロール後要素が viewport 外へ
-8. **state_render_mismatch** — アクション後の状態とレンダリング不一致
-
-## 技術スタック
-
-- **MCP SDK**: `@modelcontextprotocol/sdk` ^1.12
-- **Schema**: `zod` ^3.25
-- **ブラウザ自動化**: Playwright ^1.52 (Chromium)
-- **DOM 差分録画**: rrweb ^1.1
-- **インジェクトバンドル**: esbuild (IIFE)
-- **ログ**: pino → stderr
-- **テスト**: vitest
-
 ## クイックスタート
 
 **ユーザー**: MCP クライアントに `"command": "npx", "args": ["-y", "delta-scope"]` を設定するだけです。詳細は下記 [MCP クライアント設定](#mcp-クライアント設定) をご覧ください。
@@ -196,6 +133,69 @@ npm install -g delta-scope
 - **Claude Code**: `/mcp` を入力して接続済みサーバーを確認
 - **Claude Desktop**: 再起動後、Settings → Developer → MCP を確認
 - **Cursor**: MCP パネルの緑色接続状態を確認
+
+## ワークフロー
+
+```
+1. session_create     → ブラウザセッション作成
+2. page_open          → 対象ページを開く
+3. page_map           → ページ構造マップを取得
+4. focus_set          → フォーカス対象を設定
+5. timeline_start     → 録画開始
+6. page_action        → アクション実行（click / hover / type / scroll / keydown）
+7. timeline_stop      → 録画停止＆コンパイル
+8. timeline_get_delta → 意味差分を取得
+9. timeline_get_anomalies → 異常リストを取得
+```
+
+## MCP ツール（23 個）
+
+| ツール | 説明 |
+|--------|------|
+| `version` | バージョン情報 |
+| `status` | サービス状態 |
+| `session_create` | isolated モード Chromium セッション作成 |
+| `session_attach` | 既存 Chromium にアタッチ（CDP エンドポイント） |
+| `session_list` | アクティブセッション一覧 |
+| `session_close` | セッション終了 |
+| `page_open` | URL を開く |
+| `page_reload` | ページリロード |
+| `page_map` | ページ構造マップ出力 |
+| `element_search` | マルチモード要素検索（semantic / selector / text / relation） |
+| `element_inspect` | 要素詳細ステータス（rect / visible / styles / animations） |
+| `focus_set` | フォーカス対象設定 |
+| `focus_add` | フォーカス対象追加 |
+| `focus_clear` | フォーカスクリア |
+| `focus_preview` | フォーカス範囲プレビュー |
+| `timeline_start` | タイムウィンドウ開始 |
+| `page_action` | アクション実行 |
+| `timeline_stop` | 録画停止＆コンパイル |
+| `timeline_sample` | 中間サンプリング |
+| `timeline_get_delta` | 意味差分取得 |
+| `timeline_get_anomalies` | 異常リスト取得 |
+| `timeline_get_keyframes` | キーフレームインデックス取得 |
+| `timeline_export_bundle` | バンドルエクスポート |
+
+## 8 種類の異常検出
+
+1. **visibility_anomaly** — マウント後も長時間不可視
+2. **geometry_anomaly** — rect サイズが 0 または位置ずれ
+3. **stacking_anomaly** — 高 z-index に遮蔽
+4. **animation_mismatch** — アニメーション起動してもスタイル変化なし
+5. **layout_instability** — CLS > 0.1
+6. **main_thread_jank** — longtask > 200ms
+7. **scroll_linked_issue** — スクロール後要素が viewport 外へ
+8. **state_render_mismatch** — アクション後の状態とレンダリング不一致
+
+## 技術スタック
+
+- **MCP SDK**: `@modelcontextprotocol/sdk` ^1.12
+- **Schema**: `zod` ^3.25
+- **ブラウザ自動化**: Playwright ^1.52 (Chromium)
+- **DOM 差分録画**: rrweb ^1.1
+- **インジェクトバンドル**: esbuild (IIFE)
+- **ログ**: pino → stderr
+- **テスト**: vitest
 
 ## プロジェクト構造
 

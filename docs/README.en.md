@@ -12,69 +12,6 @@ A frontend dynamic debugging MCP for text-based models — enabling models witho
 - **Incremental delta** → `timeline_get_delta` outputs semantic event timeline
 - **Focus subscription tracking** → `focus_set` tracks only elements of interest, saving tokens
 
-## Workflow
-
-```
-1. session_create     → Create browser session
-2. page_open          → Open target page
-3. page_map           → Get page structure map
-4. focus_set          → Set focus targets
-5. timeline_start     → Start recording
-6. page_action        → Execute action (click / hover / type / scroll / keydown)
-7. timeline_stop      → Stop recording & compile
-8. timeline_get_delta → Get semantic delta
-9. timeline_get_anomalies → Get anomaly list
-```
-
-## MCP Tools (23)
-
-| Tool | Description |
-|------|-------------|
-| `version` | Version info |
-| `status` | Service status |
-| `session_create` | Create isolated-mode Chromium session |
-| `session_attach` | Attach to existing Chromium (CDP endpoint) |
-| `session_list` | List active sessions |
-| `session_close` | Close session |
-| `page_open` | Open URL |
-| `page_reload` | Reload page |
-| `page_map` | Output page structure map |
-| `element_search` | Multi-mode element search (semantic / selector / text / relation) |
-| `element_inspect` | Element detail status (rect / visible / styles / animations) |
-| `focus_set` | Set focus targets |
-| `focus_add` | Add focus targets |
-| `focus_clear` | Clear focus |
-| `focus_preview` | Preview focus scope |
-| `timeline_start` | Start timeline window |
-| `page_action` | Execute action |
-| `timeline_stop` | Stop recording & compile |
-| `timeline_sample` | Mid-point sampling |
-| `timeline_get_delta` | Get semantic delta |
-| `timeline_get_anomalies` | Get anomaly list |
-| `timeline_get_keyframes` | Get keyframe index |
-| `timeline_export_bundle` | Export full bundle |
-
-## 8 Anomaly Detectors
-
-1. **visibility_anomaly** — Element mounted but invisible for extended time
-2. **geometry_anomaly** — rect size is 0 or position offset
-3. **stacking_anomaly** — Focus element occluded by high z-index
-4. **animation_mismatch** — Animation started but no style change
-5. **layout_instability** — CLS > 0.1
-6. **main_thread_jank** — longtask > 200ms
-7. **scroll_linked_issue** — Element leaves viewport after scroll
-8. **state_render_mismatch** — Post-action state inconsistent with render
-
-## Tech Stack
-
-- **MCP SDK**: `@modelcontextprotocol/sdk` ^1.12
-- **Schema**: `zod` ^3.25
-- **Browser Automation**: Playwright ^1.52 (Chromium)
-- **DOM Incremental Recording**: rrweb ^1.1
-- **Inject Bundler**: esbuild (IIFE)
-- **Logging**: pino → stderr
-- **Testing**: vitest
-
 ## Quick Start
 
 **Users**: Simply configure `"command": "npx", "args": ["-y", "delta-scope"]` in your MCP client. See [MCP Client Configuration](#mcp-client-configuration) below.
@@ -196,6 +133,69 @@ Config simplifies to `"command": "delta-scope"` (no args needed).
 - **Claude Code**: Type `/mcp` to see connected servers
 - **Claude Desktop**: After restart, check Settings → Developer → MCP
 - **Cursor**: Check MCP panel for green connection status
+
+## Workflow
+
+```
+1. session_create     → Create browser session
+2. page_open          → Open target page
+3. page_map           → Get page structure map
+4. focus_set          → Set focus targets
+5. timeline_start     → Start recording
+6. page_action        → Execute action (click / hover / type / scroll / keydown)
+7. timeline_stop      → Stop recording & compile
+8. timeline_get_delta → Get semantic delta
+9. timeline_get_anomalies → Get anomaly list
+```
+
+## MCP Tools (23)
+
+| Tool | Description |
+|------|-------------|
+| `version` | Version info |
+| `status` | Service status |
+| `session_create` | Create isolated-mode Chromium session |
+| `session_attach` | Attach to existing Chromium (CDP endpoint) |
+| `session_list` | List active sessions |
+| `session_close` | Close session |
+| `page_open` | Open URL |
+| `page_reload` | Reload page |
+| `page_map` | Output page structure map |
+| `element_search` | Multi-mode element search (semantic / selector / text / relation) |
+| `element_inspect` | Element detail status (rect / visible / styles / animations) |
+| `focus_set` | Set focus targets |
+| `focus_add` | Add focus targets |
+| `focus_clear` | Clear focus |
+| `focus_preview` | Preview focus scope |
+| `timeline_start` | Start timeline window |
+| `page_action` | Execute action |
+| `timeline_stop` | Stop recording & compile |
+| `timeline_sample` | Mid-point sampling |
+| `timeline_get_delta` | Get semantic delta |
+| `timeline_get_anomalies` | Get anomaly list |
+| `timeline_get_keyframes` | Get keyframe index |
+| `timeline_export_bundle` | Export full bundle |
+
+## 8 Anomaly Detectors
+
+1. **visibility_anomaly** — Element mounted but invisible for extended time
+2. **geometry_anomaly** — rect size is 0 or position offset
+3. **stacking_anomaly** — Focus element occluded by high z-index
+4. **animation_mismatch** — Animation started but no style change
+5. **layout_instability** — CLS > 0.1
+6. **main_thread_jank** — longtask > 200ms
+7. **scroll_linked_issue** — Element leaves viewport after scroll
+8. **state_render_mismatch** — Post-action state inconsistent with render
+
+## Tech Stack
+
+- **MCP SDK**: `@modelcontextprotocol/sdk` ^1.12
+- **Schema**: `zod` ^3.25
+- **Browser Automation**: Playwright ^1.52 (Chromium)
+- **DOM Incremental Recording**: rrweb ^1.1
+- **Inject Bundler**: esbuild (IIFE)
+- **Logging**: pino → stderr
+- **Testing**: vitest
 
 ## Project Structure
 

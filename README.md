@@ -12,69 +12,6 @@
 - **后续增量 delta** → `timeline_get_delta` 输出语义事件时间线
 - **聚焦订阅追踪** → `focus_set` 只追踪关心的元素，节省 token
 
-## 工作流
-
-```
-1. session_create     → 创建浏览器会话
-2. page_open          → 打开目标页面
-3. page_map           → 获取页面结构图谱
-4. focus_set          → 设置聚焦目标
-5. timeline_start     → 开始录制
-6. page_action        → 执行动作（click / hover / type / scroll / keydown）
-7. timeline_stop      → 停止录制并编译
-8. timeline_get_delta → 获取语义增量
-9. timeline_get_anomalies → 获取异常列表
-```
-
-## MCP Tools（23 个）
-
-| 工具 | 说明 |
-|------|------|
-| `version` | 版本信息 |
-| `status` | 服务状态 |
-| `session_create` | 创建 isolated 模式 Chromium 会话 |
-| `session_attach` | 附着到已有 Chromium（CDP 端点） |
-| `session_list` | 列出活跃会话 |
-| `session_close` | 关闭会话 |
-| `page_open` | 打开 URL |
-| `page_reload` | 重载页面 |
-| `page_map` | 输出页面结构图谱 |
-| `element_search` | 多模式元素搜索（semantic / selector / text / relation） |
-| `element_inspect` | 元素详细状态（rect / visible / styles / animations） |
-| `focus_set` | 设置聚焦目标 |
-| `focus_add` | 追加聚焦目标 |
-| `focus_clear` | 清除聚焦 |
-| `focus_preview` | 预览聚焦范围 |
-| `timeline_start` | 开启时间窗 |
-| `page_action` | 执行动作 |
-| `timeline_stop` | 停止录制并编译 |
-| `timeline_sample` | 中间采样 |
-| `timeline_get_delta` | 获取语义增量 |
-| `timeline_get_anomalies` | 获取异常列表 |
-| `timeline_get_keyframes` | 获取关键帧索引 |
-| `timeline_export_bundle` | 导出完整 bundle |
-
-## 8 类异常检测
-
-1. **visibility_anomaly** — 元素挂载后长时间不可见
-2. **geometry_anomaly** — rect 尺寸为 0 或位置偏移
-3. **stacking_anomaly** — 焦点元素被高 z-index 遮挡
-4. **animation_mismatch** — 动画启动但无样式变化
-5. **layout_instability** — CLS > 0.1
-6. **main_thread_jank** — longtask > 200ms
-7. **scroll_linked_issue** — scroll 后元素脱离 viewport
-8. **state_render_mismatch** — 动作后状态与渲染不一致
-
-## 技术栈
-
-- **MCP SDK**: `@modelcontextprotocol/sdk` ^1.12
-- **Schema**: `zod` ^3.25
-- **浏览器自动化**: Playwright ^1.52 (Chromium)
-- **DOM 增量录制**: rrweb ^1.1
-- **注入打包**: esbuild (IIFE)
-- **日志**: pino → stderr
-- **测试**: vitest
-
 ## 快速开始
 
 **用户**：直接在 MCP 客户端配置 `"command": "npx", "args": ["-y", "delta-scope"]` 即可，详见下方 [MCP 客户端配置](#mcp-客户端配置)。
@@ -198,6 +135,69 @@ npm install -g delta-scope
 - **Claude Code**: 输入 `/mcp` 查看已连接的服务器
 - **Claude Desktop**: 重启后查看 Settings → Developer → MCP
 - **Cursor**: 查看 MCP 面板是否显示绿色连接状态
+
+## 工作流
+
+```
+1. session_create     → 创建浏览器会话
+2. page_open          → 打开目标页面
+3. page_map           → 获取页面结构图谱
+4. focus_set          → 设置聚焦目标
+5. timeline_start     → 开始录制
+6. page_action        → 执行动作（click / hover / type / scroll / keydown）
+7. timeline_stop      → 停止录制并编译
+8. timeline_get_delta → 获取语义增量
+9. timeline_get_anomalies → 获取异常列表
+```
+
+## MCP Tools（23 个）
+
+| 工具 | 说明 |
+|------|------|
+| `version` | 版本信息 |
+| `status` | 服务状态 |
+| `session_create` | 创建 isolated 模式 Chromium 会话 |
+| `session_attach` | 附着到已有 Chromium（CDP 端点） |
+| `session_list` | 列出活跃会话 |
+| `session_close` | 关闭会话 |
+| `page_open` | 打开 URL |
+| `page_reload` | 重载页面 |
+| `page_map` | 输出页面结构图谱 |
+| `element_search` | 多模式元素搜索（semantic / selector / text / relation） |
+| `element_inspect` | 元素详细状态（rect / visible / styles / animations） |
+| `focus_set` | 设置聚焦目标 |
+| `focus_add` | 追加聚焦目标 |
+| `focus_clear` | 清除聚焦 |
+| `focus_preview` | 预览聚焦范围 |
+| `timeline_start` | 开启时间窗 |
+| `page_action` | 执行动作 |
+| `timeline_stop` | 停止录制并编译 |
+| `timeline_sample` | 中间采样 |
+| `timeline_get_delta` | 获取语义增量 |
+| `timeline_get_anomalies` | 获取异常列表 |
+| `timeline_get_keyframes` | 获取关键帧索引 |
+| `timeline_export_bundle` | 导出完整 bundle |
+
+## 8 类异常检测
+
+1. **visibility_anomaly** — 元素挂载后长时间不可见
+2. **geometry_anomaly** — rect 尺寸为 0 或位置偏移
+3. **stacking_anomaly** — 焦点元素被高 z-index 遮挡
+4. **animation_mismatch** — 动画启动但无样式变化
+5. **layout_instability** — CLS > 0.1
+6. **main_thread_jank** — longtask > 200ms
+7. **scroll_linked_issue** — scroll 后元素脱离 viewport
+8. **state_render_mismatch** — 动作后状态与渲染不一致
+
+## 技术栈
+
+- **MCP SDK**: `@modelcontextprotocol/sdk` ^1.12
+- **Schema**: `zod` ^3.25
+- **浏览器自动化**: Playwright ^1.52 (Chromium)
+- **DOM 增量录制**: rrweb ^1.1
+- **注入打包**: esbuild (IIFE)
+- **日志**: pino → stderr
+- **测试**: vitest
 
 ## 项目结构
 
