@@ -1,10 +1,14 @@
 # DeltaScope MCP
 
+[![npm version](https://img.shields.io/npm/v/delta-scope.svg)](https://www.npmjs.com/package/delta-scope) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+**中文** · [日本語](docs/README.ja.md) · [English](docs/README.en.md)
+
 面向文本模型的前端动态调试 MCP — 让不支持图像输入的模型也能理解前端动态行为。
 
 ## 核心理念
 
-- **初始静态界面图谱** → `page_map` 输出页面结构（landmarks/interactives/panels/overlays）
+- **初始静态界面图谱** → `page_map` 输出页面结构（landmarks / interactives / panels / overlays）
 - **后续增量 delta** → `timeline_get_delta` 输出语义事件时间线
 - **聚焦订阅追踪** → `focus_set` 只追踪关心的元素，节省 token
 
@@ -16,7 +20,7 @@
 3. page_map           → 获取页面结构图谱
 4. focus_set          → 设置聚焦目标
 5. timeline_start     → 开始录制
-6. page_action        → 执行动作（click/hover/type/scroll/keydown）
+6. page_action        → 执行动作（click / hover / type / scroll / keydown）
 7. timeline_stop      → 停止录制并编译
 8. timeline_get_delta → 获取语义增量
 9. timeline_get_anomalies → 获取异常列表
@@ -35,8 +39,8 @@
 | `page_open` | 打开 URL |
 | `page_reload` | 重载页面 |
 | `page_map` | 输出页面结构图谱 |
-| `element_search` | 多模式元素搜索 |
-| `element_inspect` | 元素详细状态 |
+| `element_search` | 多模式元素搜索（semantic / selector / text / relation） |
+| `element_inspect` | 元素详细状态（rect / visible / styles / animations） |
 | `focus_set` | 设置聚焦目标 |
 | `focus_add` | 追加聚焦目标 |
 | `focus_clear` | 清除聚焦 |
@@ -63,85 +67,75 @@
 
 ## 技术栈
 
-- **MCP SDK**: `@modelcontextprotocol/sdk` v1.29+
-- **Schema**: `zod/v4`
-- **浏览器自动化**: Playwright (Chromium)
-- **DOM 增量录制**: rrweb v1
+- **MCP SDK**: `@modelcontextprotocol/sdk` ^1.12
+- **Schema**: `zod` ^3.25
+- **浏览器自动化**: Playwright ^1.52 (Chromium)
+- **DOM 增量录制**: rrweb ^1.1
 - **注入打包**: esbuild (IIFE)
 - **日志**: pino → stderr
 - **测试**: vitest
 
 ## 快速开始
 
+**用户**：直接在 MCP 客户端配置 `"command": "npx", "args": ["-y", "delta-scope"]` 即可，详见下方 [MCP 客户端配置](#mcp-客户端配置)。
+
+**开发者**（贡献代码）：
+
 ```bash
-# 克隆并安装依赖
 git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
 npm install
-
-# 安装 Playwright 浏览器（首次必须）
 npx playwright install chromium
-
-# 验证服务启动
-npm start
-# 日志输出到 stderr，MCP 协议走 stdin/stdout
 
 # 运行测试
 npm test
 
 # 类型检查
 npm run typecheck
+
+# 启动服务（开发模式）
+npm start
 ```
 
 ## MCP 客户端配置
 
-DeltaScope 是 stdio 传输的 MCP 服务器，支持两种安装方式。
+DeltaScope 是 stdio 传输的 MCP 服务器。**无需手动安装**，`npx` 会自动处理一切。
 
-### 方式一：npm 全局安装（推荐，零路径配置）
-
-```bash
-npm install -g delta-scope
-npx playwright install chromium   # 首次必须安装浏览器
-```
-
-安装后 `delta-scope` 命令全局可用，所有客户端配置只需一行：
-
-```json
-{ "mcpServers": { "delta-scope": { "command": "delta-scope" } } }
-```
-
-### 方式二：从源码安装
-
-```bash
-git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
-npm install
-npx playwright install chromium
-npm link    # 注册全局命令 delta-scope
-```
-
-> `npm link` 后效果同全局安装，`delta-scope` 命令在任意目录可用。
-
-### 客户端配置
-
-#### Claude Code
-
-```bash
-# 命令行添加（推荐）
-claude mcp add --transport stdio --scope project delta-scope -- delta-scope
-```
-
-或手动编辑项目级 `.mcp.json`：
+### 一行配置（所有客户端通用）
 
 ```json
 {
   "mcpServers": {
     "delta-scope": {
-      "command": "delta-scope"
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
     }
   }
 }
 ```
 
-#### Claude Desktop
+> `npx -y` 会自动下载 delta-scope 及其依赖（含 Playwright + Chromium），**首次启动约需 30s 下载浏览器，之后秒启**。
+
+### Claude Code
+
+```bash
+# 命令行添加（推荐）
+claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-scope
+```
+
+或项目级 `.mcp.json`：
+
+```json
+{
+  "mcpServers": {
+    "delta-scope": {
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
+    }
+  }
+}
+```
+
+### Claude Desktop
 
 编辑 `claude_desktop_config.json`：
 
@@ -152,13 +146,14 @@ claude mcp add --transport stdio --scope project delta-scope -- delta-scope
 {
   "mcpServers": {
     "delta-scope": {
-      "command": "delta-scope"
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
     }
   }
 }
 ```
 
-#### Cursor
+### Cursor
 
 项目根目录 `.cursor/mcp.json`：
 
@@ -166,13 +161,14 @@ claude mcp add --transport stdio --scope project delta-scope -- delta-scope
 {
   "mcpServers": {
     "delta-scope": {
-      "command": "delta-scope"
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
     }
   }
 }
 ```
 
-#### VS Code (Copilot / Continue)
+### VS Code (Copilot / Continue)
 
 `settings.json`：
 
@@ -180,11 +176,22 @@ claude mcp add --transport stdio --scope project delta-scope -- delta-scope
 {
   "mcp.servers": {
     "delta-scope": {
-      "command": "delta-scope"
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
     }
   }
 }
 ```
+
+### 全局安装（可选，启动更快）
+
+如果不想每次 npx 解析，可预先全局安装：
+
+```bash
+npm install -g delta-scope
+```
+
+之后配置简化为 `"command": "delta-scope"`（无需 args）。
 
 ### 验证连接
 
@@ -196,59 +203,59 @@ claude mcp add --transport stdio --scope project delta-scope -- delta-scope
 
 ```
 src/
-├── index.ts              # 入口：stdio transport + graceful shutdown
+├── index.ts                    # 入口：stdio transport + graceful shutdown
 ├── server/
-│   ├── create-server.ts  # McpServer 实例化
-│   ├── schemas.ts        # Zod input/output schema
-│   ├── register-tools.ts # 统一注册 23 个 tools
-│   ├── register-resources.ts # 注册 resources
-│   └── sampling.ts       # Sampling 能力协商
+│   ├── create-server.ts        # McpServer 实例化
+│   ├── schemas.ts              # Zod input/output schema
+│   ├── register-tools.ts       # 统一注册 23 个 tools
+│   ├── register-resources.ts   # 注册 resources
+│   └── sampling.ts             # Sampling 能力协商
 ├── session/
-│   ├── context.ts        # SessionContext 数据结构
-│   ├── launch.ts         # isolated 模式启动
-│   ├── attach.ts         # CDP 附着
-│   └── session-manager.ts # 会话生命周期管理器
+│   ├── context.ts              # SessionContext 数据结构
+│   ├── launch.ts               # isolated 模式启动
+│   ├── attach.ts               # CDP 附着
+│   └── session-manager.ts      # 会话生命周期管理器
 ├── map/
-│   ├── page-map.ts       # 页面结构图谱生成
-│   ├── accessibility-map.ts # ARIA 快照
-│   ├── selector-engine.ts # 多模式搜索
-│   ├── dom-map.ts        # CDP DOMSnapshot
-│   └── focus-engine.ts   # 聚焦引擎
+│   ├── page-map.ts             # 页面结构图谱生成
+│   ├── accessibility-map.ts    # ARIA 快照
+│   ├── selector-engine.ts      # 多模式搜索
+│   ├── dom-map.ts              # CDP DOMSnapshot
+│   └── focus-engine.ts         # 聚焦引擎
 ├── runtime/inject/
-│   ├── bootstrap.ts      # 注入入口
-│   ├── bridge.ts         # 页面↔主进程通信桥
-│   ├── rrweb-recorder.ts # rrweb 录制封装
-│   ├── focus-observer.ts # 聚焦属性轮询
-│   ├── animations.ts     # 动画采样
-│   └── perf.ts           # PerformanceObserver
+│   ├── bootstrap.ts            # 注入入口
+│   ├── bridge.ts               # 页面↔主进程通信桥
+│   ├── rrweb-recorder.ts       # rrweb 录制封装
+│   ├── focus-observer.ts       # 聚焦属性轮询
+│   ├── animations.ts           # 动画采样
+│   └── perf.ts                 # PerformanceObserver
 ├── cdp/
-│   ├── session.ts        # CDPSession 创建
-│   ├── domsnapshot.ts    # DOMSnapshot API
-│   ├── page.ts           # Page 布局度量
-│   ├── performance.ts    # Performance 监控
-│   ├── log.ts            # Log 域日志收集
-│   └── trace.ts          # Tracing 域
+│   ├── session.ts              # CDPSession 创建
+│   ├── domsnapshot.ts          # DOMSnapshot API
+│   ├── page.ts                 # Page 布局度量
+│   ├── performance.ts          # Performance 监控
+│   ├── log.ts                  # Log 域日志收集
+│   └── trace.ts                # Tracing 域
 ├── timeline/
-│   ├── model.ts          # Window/RawEvent/SemanticEvent/Anomaly 数据模型
-│   ├── compiler.ts       # 语义 delta 编译器
-│   ├── delta.ts          # Delta 合并规则
-│   ├── summary.ts        # Deterministic summary
-│   └── anomalies/        # 8 类异常检测器
+│   ├── model.ts                # Window / RawEvent / SemanticEvent / Anomaly 数据模型
+│   ├── compiler.ts             # 语义 delta 编译器
+│   ├── delta.ts                # Delta 合并规则
+│   ├── summary.ts              # Deterministic summary
+│   └── anomalies/              # 8 类异常检测器
 ├── artifacts/
-│   ├── store.ts          # 文件系统存储
-│   ├── keyframes.ts      # 关键帧截图
-│   └── bundle.ts         # Bundle 导出
+│   ├── store.ts                # 文件系统存储
+│   ├── keyframes.ts            # 关键帧截图
+│   └── bundle.ts               # Bundle 导出
 ├── resources/
-│   ├── session-resource.ts
-│   ├── timeline-resource.ts
-│   └── anomaly-resource.ts
+│   ├── session-resource.ts     # Session 级资源
+│   ├── timeline-resource.ts    # Timeline 资源
+│   └── anomaly-resource.ts    # Anomaly 资源
 └── utils/
-    ├── logger.ts         # pino 日志
-    ├── ids.ts            # 唯一 ID 生成
-    ├── time.ts           # 高精度时间戳
-    └── json.ts           # JSON/NDJSON 工具
+    ├── logger.ts               # pino 日志
+    ├── ids.ts                  # 唯一 ID 生成
+    ├── time.ts                 # 高精度时间戳
+    └── json.ts                 # JSON / NDJSON 工具
 ```
 
 ## License
 
-MIT
+[MIT](https://opensource.org/licenses/MIT) © 2025 Mournight

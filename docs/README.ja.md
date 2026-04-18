@@ -1,0 +1,259 @@
+# DeltaScope MCP
+
+[![npm version](https://img.shields.io/npm/v/delta-scope.svg)](https://www.npmjs.com/package/delta-scope) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+[中文](../README.md) · **日本語** · [English](README.en.md)
+
+テキストモデル向けのフロントエンド動的デバッグ MCP — 画像入力をサポートしないモデルでもフロントエンドの動的挙動を理解できるようにします。
+
+## コアコンセプト
+
+- **初期静的インターフェースマップ** → `page_map` がページ構造を出力（landmarks / interactives / panels / overlays）
+- **差分 delta** → `timeline_get_delta` が意味イベントタイムラインを出力
+- **フォーカス追跡** → `focus_set` で関心要素のみ追跡、トークン節約
+
+## ワークフロー
+
+```
+1. session_create     → ブラウザセッション作成
+2. page_open          → 対象ページを開く
+3. page_map           → ページ構造マップを取得
+4. focus_set          → フォーカス対象を設定
+5. timeline_start     → 録画開始
+6. page_action        → アクション実行（click / hover / type / scroll / keydown）
+7. timeline_stop      → 録画停止＆コンパイル
+8. timeline_get_delta → 意味差分を取得
+9. timeline_get_anomalies → 異常リストを取得
+```
+
+## MCP ツール（23 個）
+
+| ツール | 説明 |
+|--------|------|
+| `version` | バージョン情報 |
+| `status` | サービス状態 |
+| `session_create` | isolated モード Chromium セッション作成 |
+| `session_attach` | 既存 Chromium にアタッチ（CDP エンドポイント） |
+| `session_list` | アクティブセッション一覧 |
+| `session_close` | セッション終了 |
+| `page_open` | URL を開く |
+| `page_reload` | ページリロード |
+| `page_map` | ページ構造マップ出力 |
+| `element_search` | マルチモード要素検索（semantic / selector / text / relation） |
+| `element_inspect` | 要素詳細ステータス（rect / visible / styles / animations） |
+| `focus_set` | フォーカス対象設定 |
+| `focus_add` | フォーカス対象追加 |
+| `focus_clear` | フォーカスクリア |
+| `focus_preview` | フォーカス範囲プレビュー |
+| `timeline_start` | タイムウィンドウ開始 |
+| `page_action` | アクション実行 |
+| `timeline_stop` | 録画停止＆コンパイル |
+| `timeline_sample` | 中間サンプリング |
+| `timeline_get_delta` | 意味差分取得 |
+| `timeline_get_anomalies` | 異常リスト取得 |
+| `timeline_get_keyframes` | キーフレームインデックス取得 |
+| `timeline_export_bundle` | バンドルエクスポート |
+
+## 8 種類の異常検出
+
+1. **visibility_anomaly** — マウント後も長時間不可視
+2. **geometry_anomaly** — rect サイズが 0 または位置ずれ
+3. **stacking_anomaly** — 高 z-index に遮蔽
+4. **animation_mismatch** — アニメーション起動してもスタイル変化なし
+5. **layout_instability** — CLS > 0.1
+6. **main_thread_jank** — longtask > 200ms
+7. **scroll_linked_issue** — スクロール後要素が viewport 外へ
+8. **state_render_mismatch** — アクション後の状態とレンダリング不一致
+
+## 技術スタック
+
+- **MCP SDK**: `@modelcontextprotocol/sdk` ^1.12
+- **Schema**: `zod` ^3.25
+- **ブラウザ自動化**: Playwright ^1.52 (Chromium)
+- **DOM 差分録画**: rrweb ^1.1
+- **インジェクトバンドル**: esbuild (IIFE)
+- **ログ**: pino → stderr
+- **テスト**: vitest
+
+## クイックスタート
+
+**ユーザー**: MCP クライアントに `"command": "npx", "args": ["-y", "delta-scope"]` を設定するだけです。詳細は下記 [MCP クライアント設定](#mcp-クライアント設定) をご覧ください。
+
+**開発者**（コントリビュート）：
+
+```bash
+git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
+npm install
+npx playwright install chromium
+
+# テスト実行
+npm test
+
+# 型チェック
+npm run typecheck
+
+# サービス起動（開発モード）
+npm start
+```
+
+## MCP クライアント設定
+
+DeltaScope は stdio トランスポートの MCP サーバーです。**手動インストール不要**、`npx` が自動処理します。
+
+### 1 行設定（全クライアント共通）
+
+```json
+{
+  "mcpServers": {
+    "delta-scope": {
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
+    }
+  }
+}
+```
+
+> `npx -y` が delta-scope と依存関係（Playwright + Chromium 含む）を自動ダウンロードします。**初回起動時はブラウザダウンロードに約 30 秒、以降は即座に起動**します。
+
+### Claude Code
+
+```bash
+# コマンドライン追加（推奨）
+claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-scope
+```
+
+またはプロジェクトの `.mcp.json`：
+
+```json
+{
+  "mcpServers": {
+    "delta-scope": {
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
+    }
+  }
+}
+```
+
+### Claude Desktop
+
+`claude_desktop_config.json` を編集：
+
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "delta-scope": {
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
+    }
+  }
+}
+```
+
+### Cursor
+
+プロジェクトルートの `.cursor/mcp.json`：
+
+```json
+{
+  "mcpServers": {
+    "delta-scope": {
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
+    }
+  }
+}
+```
+
+### VS Code (Copilot / Continue)
+
+`settings.json`：
+
+```json
+{
+  "mcp.servers": {
+    "delta-scope": {
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
+    }
+  }
+}
+```
+
+### グローバルインストール（オプション、起動高速化）
+
+```bash
+npm install -g delta-scope
+```
+
+設定が `"command": "delta-scope"` に簡略化されます（args 不要）。
+
+### 接続確認
+
+- **Claude Code**: `/mcp` を入力して接続済みサーバーを確認
+- **Claude Desktop**: 再起動後、Settings → Developer → MCP を確認
+- **Cursor**: MCP パネルの緑色接続状態を確認
+
+## プロジェクト構造
+
+```
+src/
+├── index.ts                    # エントリ：stdio transport + graceful shutdown
+├── server/
+│   ├── create-server.ts        # McpServer インスタンス化
+│   ├── schemas.ts              # Zod input/output schema
+│   ├── register-tools.ts       # 23 ツール統一登録
+│   ├── register-resources.ts   # resources 登録
+│   └── sampling.ts             # Sampling 能力交渉
+├── session/
+│   ├── context.ts              # SessionContext データ構造
+│   ├── launch.ts               # isolated モード起動
+│   ├── attach.ts               # CDP アタッチ
+│   └── session-manager.ts      # セッションライフサイクル管理
+├── map/
+│   ├── page-map.ts             # ページ構造マップ生成
+│   ├── accessibility-map.ts    # ARIA スナップショット
+│   ├── selector-engine.ts      # マルチモード検索
+│   ├── dom-map.ts              # CDP DOMSnapshot
+│   └── focus-engine.ts         # フォーカスエンジン
+├── runtime/inject/
+│   ├── bootstrap.ts            # インジェクトエントリ
+│   ├── bridge.ts               # ページ↔メインプロセス通信ブリッジ
+│   ├── rrweb-recorder.ts       # rrweb 録画ラッパー
+│   ├── focus-observer.ts       # フォーカス属性ポーリング
+│   ├── animations.ts           # アニメーションサンプリング
+│   └── perf.ts                 # PerformanceObserver
+├── cdp/
+│   ├── session.ts              # CDPSession 作成
+│   ├── domsnapshot.ts          # DOMSnapshot API
+│   ├── page.ts                 # Page レイアウトメトリクス
+│   ├── performance.ts         # Performance モニタリング
+│   ├── log.ts                  # Log ドメインログ収集
+│   └── trace.ts                # Tracing ドメイン
+├── timeline/
+│   ├── model.ts                # Window / RawEvent / SemanticEvent / Anomaly データモデル
+│   ├── compiler.ts             # 意味 delta コンパイラ
+│   ├── delta.ts                # Delta マージルール
+│   ├── summary.ts              # Deterministic summary
+│   └── anomalies/              # 8 種類の異常検出器
+├── artifacts/
+│   ├── store.ts                # ファイルシステムストレージ
+│   ├── keyframes.ts            # キーフレームスクリーンショット
+│   └── bundle.ts               # バンドルエクスポート
+├── resources/
+│   ├── session-resource.ts     # Session リソース
+│   ├── timeline-resource.ts    # Timeline リソース
+│   └── anomaly-resource.ts    # Anomaly リソース
+└── utils/
+    ├── logger.ts               # pino ロガー
+    ├── ids.ts                  # ユニーク ID 生成
+    ├── time.ts                 # 高精度タイムスタンプ
+    └── json.ts                 # JSON / NDJSON ユーティリティ
+```
+
+## ライセンス
+
+[MIT](https://opensource.org/licenses/MIT) © 2025 Mournight

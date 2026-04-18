@@ -1,7 +1,8 @@
 {
   "mcpServers": {
     "delta-scope": {
-      "command": "delta-scope"
+      "command": "npx",
+      "args": ["-y", "delta-scope"]
     }
   }
 }
