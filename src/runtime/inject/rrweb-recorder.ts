@@ -11,6 +11,11 @@ let stopFn: (() => void) | null = null;
  * 使用动态 import 加载 rrweb
  */
 export async function startRrwebRecording(): Promise<void> {
+  if (stopFn) {
+    sendToHost('rrweb/started', { status: 'already-recording' });
+    return;
+  }
+
   try {
     // rrweb v1 的 record 函数
     const rrweb = await import('rrweb');

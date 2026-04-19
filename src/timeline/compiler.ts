@@ -38,7 +38,7 @@ function mapToSemantic(raw: RawEvent): SemanticEvent | null {
 
 function mapRrwebEvent(raw: RawEvent, base: { id: string; timestamp: number; selector: string | null }): SemanticEvent | null {
   const data = raw.data as any;
-  const rrwebType = data?.type ?? raw.type;
+  const rrwebType = data?.source ?? data?.type ?? raw.type;
 
   // rrweb 增量事件类型映射
   switch (rrwebType) {

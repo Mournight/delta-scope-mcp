@@ -4,11 +4,11 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createModuleLogger } from '../utils/logger.js';
-import { unixTimeMs } from '../utils/time.js';
 import { sessionManager } from '../session/session-manager.js';
 import { generatePageMap } from '../map/page-map.js';
 import { searchElements } from '../map/selector-engine.js';
 import { focusSet, focusAdd, focusClear, focusPreview } from '../map/focus-engine.js';
+import { timelineManager } from '../timeline/manager.js';
 import { VERSION, NAME } from './create-server.js';
 import * as s from './schemas.js';
 
@@ -53,7 +53,7 @@ export function registerTools(server: McpServer): void {
       status: 'running',
       uptime: Math.round(process.uptime()),
       activeSessions: sessionManager.activeCount,
-      activeWindows: 0,
+      activeWindows: timelineManager.activeCount,
     });
   });
 
@@ -105,6 +105,7 @@ export function registerTools(server: McpServer): void {
     if (!result) {
       return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
     }
+    timelineManager.clearSession(session_id);
     return ok({ closed: session_id });
   });
 
@@ -116,6 +117,7 @@ export function registerTools(server: McpServer): void {
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
     try {
       await session.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      await timelineManager.refreshRecording(session);
       const title = await session.page.title();
       return ok(
         { url, title, viewport: session.page.viewportSize() },
@@ -134,6 +136,7 @@ export function registerTools(server: McpServer): void {
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
     try {
       await session.page.reload({ waitUntil: 'domcontentloaded' });
+      await timelineManager.refreshRecording(session);
       return ok({ reloaded: true });
     } catch (error) {
       return err('PAGE_RELOAD_FAILED', error instanceof Error ? error.message : String(error));
@@ -234,6 +237,7 @@ export function registerTools(server: McpServer): void {
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
     try {
       const config = await focusSet(session_id, session.page, targets, watch_fields as any);
+      await timelineManager.refreshRecording(session);
       return ok({
         targets: config.targets.map(t => ({ id: t.id, target: t.target, selector: t.resolvedSelector })),
         watch_fields: config.watchFields,
@@ -253,6 +257,7 @@ export function registerTools(server: McpServer): void {
     try {
       const config = await focusAdd(session_id, session.page, targets as any);
       if (!config) return err('FOCUS_NOT_SET', '当前无聚焦配置，请先调用 focus_set');
+      await timelineManager.refreshRecording(session);
       return ok({ added: targets.length, totalTargets: config.targets.length });
     } catch (error) {
       return err('FOCUS_ADD_FAILED', error instanceof Error ? error.message : String(error));
@@ -266,6 +271,7 @@ export function registerTools(server: McpServer): void {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
     const cleared = focusClear(session_id);
+    await timelineManager.refreshRecording(session);
     return ok({ cleared });
   });
 
@@ -292,7 +298,12 @@ export function registerTools(server: McpServer): void {
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
-    return ok({ window_id: 'pending', status: 'recording' }, '调用 page_action 执行动作');
+    try {
+      const window = await timelineManager.start(session);
+      return ok({ window_id: window.id, status: window.status }, '调用 page_action 执行动作');
+    } catch (error) {
+      return err('TIMELINE_START_FAILED', error instanceof Error ? error.message : String(error));
+    }
   });
 
   server.registerTool('page_action', {
@@ -327,6 +338,17 @@ export function registerTools(server: McpServer): void {
           }
           break;
       }
+      timelineManager.recordAction(session_id, action, {
+        selector: selector ?? null,
+        value: value ?? null,
+        scrollX: scrollX ?? null,
+        scrollY: scrollY ?? null,
+        key: key ?? null,
+      });
+      await session.page.waitForLoadState('domcontentloaded', { timeout: 1000 }).catch(() => {});
+      await session.page.waitForTimeout(300).catch(() => {});
+      await timelineManager.refreshRecording(session);
+      await timelineManager.captureActionKeyframe(session, action);
       return ok({ action, selector: selector ?? null, executed: true }, '调用 timeline_stop 停止录制');
     } catch (error) {
       return err('ACTION_FAILED', error instanceof Error ? error.message : String(error));
@@ -339,7 +361,12 @@ export function registerTools(server: McpServer): void {
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
-    return ok({ status: 'done' }, '调用 timeline_get_delta 获取语义增量');
+    try {
+      const window = await timelineManager.stop(session);
+      return ok({ status: window.status, window_id: window.id }, '调用 timeline_get_delta 获取语义增量');
+    } catch (error) {
+      return err('TIMELINE_STOP_FAILED', error instanceof Error ? error.message : String(error));
+    }
   });
 
   server.registerTool('timeline_sample', {
@@ -348,7 +375,9 @@ export function registerTools(server: McpServer): void {
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
-    return ok({ status: 'recording', events: [] });
+    const sample = timelineManager.sample(session_id);
+    if (!sample) return err('TIMELINE_NOT_FOUND', `会话 ${session_id} 当前无活跃时间窗`);
+    return ok(sample);
   });
 
   // ─── 阶段 9-10：查询 tools（骨架） ───
@@ -359,7 +388,9 @@ export function registerTools(server: McpServer): void {
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
-    return ok({ semanticEvents: [], compactSummary: '' }, '调用 timeline_get_anomalies 获取异常列表');
+    const delta = timelineManager.getDelta(session_id);
+    if (!delta) return err('TIMELINE_NOT_READY', `会话 ${session_id} 当前无已完成时间窗`);
+    return ok(delta, '调用 timeline_get_anomalies 获取异常列表');
   });
 
   server.registerTool('timeline_get_anomalies', {
@@ -368,7 +399,9 @@ export function registerTools(server: McpServer): void {
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
-    return ok({ anomalies: [] });
+    const anomalies = timelineManager.getAnomalies(session_id);
+    if (!anomalies) return err('TIMELINE_NOT_READY', `会话 ${session_id} 当前无已完成时间窗`);
+    return ok({ anomalies });
   });
 
   server.registerTool('timeline_get_keyframes', {
@@ -377,7 +410,7 @@ export function registerTools(server: McpServer): void {
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
-    return ok({ keyframes: [] });
+    return ok({ keyframes: timelineManager.getKeyframes(session_id) });
   });
 
   server.registerTool('timeline_export_bundle', {
@@ -386,7 +419,9 @@ export function registerTools(server: McpServer): void {
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
-    return ok({ exportPath: '' });
+    const exportPath = timelineManager.exportBundle(session);
+    if (!exportPath) return err('TIMELINE_NOT_READY', `会话 ${session_id} 当前无可导出的已完成时间窗`);
+    return ok({ exportPath });
   });
 
   log.info('所有 tools 注册完成，共 23 个');

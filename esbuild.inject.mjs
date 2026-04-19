@@ -7,7 +7,6 @@ await build({
   entryPoints: ['src/runtime/inject/bootstrap.ts'],
   bundle: true,
   format: 'iife',
-  globalName: '__deltaScope',
   outfile: 'dist/inject-bundle.js',
   platform: 'browser',
   target: 'es2020',
