@@ -1,13 +1,18 @@
 /**
  * McpServer 实例化 + capabilities 声明
  */
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createModuleLogger } from '../utils/logger.js';
 
 const log = createModuleLogger('server');
 
-const VERSION = '0.1.0';
-const NAME = 'delta-scope';
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf-8'));
+const VERSION = pkg.version as string;
+const NAME = pkg.name as string;
 
 export function createServer(): McpServer {
   const server = new McpServer(

@@ -1,6 +1,6 @@
 {
   "name": "delta-scope",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "面向文本模型的前端动态调试 MCP — 让不支持图像输入的模型也能理解前端动态行为",
   "type": "module",
   "main": "dist/index.js",
