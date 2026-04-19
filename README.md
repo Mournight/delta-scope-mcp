@@ -16,22 +16,6 @@
 
 **用户**：直接在 MCP 客户端配置 `"command": "npx", "args": ["-y", "delta-scope"]` 即可，详见下方 [MCP 客户端配置](#mcp-客户端配置)。
 
-**开发者**（贡献代码）：
-
-```bash
-git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
-npm install
-npx playwright install chromium
-
-# 运行测试
-npm test
-
-# 类型检查
-npm run typecheck
-
-# 启动服务（开发模式）
-npm start
-```
 
 ## MCP 客户端配置
 
@@ -135,6 +119,23 @@ npm install -g delta-scope
 - **Claude Code**: 输入 `/mcp` 查看已连接的服务器
 - **Claude Desktop**: 重启后查看 Settings → Developer → MCP
 - **Cursor**: 查看 MCP 面板是否显示绿色连接状态
+
+**开发者**（贡献代码）：
+
+```bash
+git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
+npm install
+npx playwright install chromium
+
+# 运行测试
+npm test
+
+# 类型检查
+npm run typecheck
+
+# 启动服务（开发模式）
+npm start
+```
 
 ## 工作流
 

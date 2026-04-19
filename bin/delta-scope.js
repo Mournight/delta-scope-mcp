@@ -5,7 +5,7 @@
  * 开发版（无 dist）→ fallback 到 tsx 运行 src/index.ts
  */
 import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 
@@ -14,7 +14,7 @@ const pkgRoot = resolve(__dirname, '..');
 const distEntry = resolve(pkgRoot, 'dist', 'index.js');
 
 if (existsSync(distEntry)) {
-  await import(distEntry);
+  await import(pathToFileURL(distEntry).href);
 } else {
   // 开发模式：无编译产物时用 tsx 运行 TS 源码
   const srcEntry = resolve(pkgRoot, 'src', 'index.ts');
