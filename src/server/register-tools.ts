@@ -31,6 +31,20 @@ function err(code: string, message: string, retryable: boolean = false): CallToo
   };
 }
 
+function implicitRole(tagName: string): string {
+  const map: Record<string, string> = {
+    a: 'link', button: 'button', input: 'textbox', select: 'combobox',
+    textarea: 'textbox', img: 'img', nav: 'navigation', main: 'main',
+    header: 'banner', footer: 'contentinfo', aside: 'complementary',
+    form: 'form', table: 'table', ul: 'list', ol: 'list', li: 'listitem',
+    h1: 'heading', h2: 'heading', h3: 'heading', h4: 'heading', h5: 'heading', h6: 'heading',
+    section: 'region', article: 'article', dialog: 'dialog', details: 'group',
+    summary: 'button', fieldset: 'group', progress: 'progressbar',
+    meter: 'meter', output: 'status', canvas: 'img',
+  };
+  return map[tagName] ?? tagName;
+}
+
 export function registerTools(server: McpServer): void {
   // ─── 阶段 1：骨架 tools ───
 
@@ -146,7 +160,7 @@ export function registerTools(server: McpServer): void {
   // ─── 阶段 3：建图 tools（骨架，后续阶段填充实现） ───
 
   server.registerTool('page_map', {
-    description: '输出页面结构图谱：区域、交互元素、面板、覆盖层等',
+    description: '输出页面结构图谱：区域、交互元素、面板、覆盖层等。返回结果中每个元素都包含 selector 字段（CSS 选择器），可直接传给 page_action/element_inspect/focus_set。如果返回的 selector 不够精确，应读取目标项目源码查找准确的 data-testid 或 id。',
     inputSchema: s.pageMapInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -160,7 +174,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('element_search', {
-    description: '多模式元素搜索（semantic/selector/text/relation）',
+    description: '多模式元素搜索。返回结果中的 selector 字段是 CSS 选择器，可直接传给 page_action/element_inspect/focus_set 使用。mode=semantic 按 ARIA role 搜索（query 格式: "role" 或 "role:name"）；mode=selector 用 CSS 选择器搜索；mode=text 按可见文本搜索；mode=relation 按 DOM 关系搜索（query 格式: "selector:relation"，relation=parent/children/siblings/overlay）。',
     inputSchema: s.elementSearchInputSchema,
   }, async ({ session_id, mode, query }) => {
     const session = sessionManager.get(session_id);
@@ -174,7 +188,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('element_inspect', {
-    description: '获取元素详细状态：rect/visible/styles/role/name/children/animations',
+    description: '获取元素详细状态：rect/visible/styles/role/name/children/animations。selector 是 CSS 选择器，从 page_map 返回结果提取，或从目标项目源码中查找 data-testid/id/class 构造。',
     inputSchema: s.elementInspectInputSchema,
   }, async ({ session_id, selector }) => {
     const session = sessionManager.get(session_id);
@@ -217,9 +231,9 @@ export function registerTools(server: McpServer): void {
       ).catch(() => []);
 
       return ok({
-        selector, found: true,
+        selector, found: true, tag: tagName,
         rect: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null,
-        visible, role: role ?? tagName, name: name ?? (innerText.slice(0, 100) || null),
+        visible, role: role ?? implicitRole(tagName), name: name ?? (innerText.slice(0, 100) || null),
         styles, animations, children,
       });
     } catch (error) {
@@ -230,7 +244,7 @@ export function registerTools(server: McpServer): void {
   // ─── 阶段 4：聚焦 tools（骨架） ───
 
   server.registerTool('focus_set', {
-    description: '设置聚焦目标（覆盖已有），只追踪焦点元素及关联区域',
+    description: '设置聚焦目标（覆盖已有），只追踪焦点元素及关联区域。targets 中 mode=selector 时，selector 从 page_map 提取或从目标项目源码查找 data-testid/id 构造。mode=semantic 通过 ARIA role+name 查找。mode=text 通过可见文本查找。mode=relation 通过父子/sibling 关系查找。',
     inputSchema: s.focusSetInputSchema,
   }, async ({ session_id, targets, watch_fields }) => {
     const session = sessionManager.get(session_id);
@@ -249,7 +263,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('focus_add', {
-    description: '追加聚焦目标',
+    description: '追加聚焦目标。selector 格式同 focus_set，从 page_map 或 element_search 获取。',
     inputSchema: s.focusAddInputSchema,
   }, async ({ session_id, targets }) => {
     const session = sessionManager.get(session_id);
@@ -293,13 +307,13 @@ export function registerTools(server: McpServer): void {
   // ─── 阶段 8：时间窗 tools（骨架） ───
 
   server.registerTool('timeline_start', {
-    description: '开启新时间窗，开始采集动态数据',
+    description: '开启新时间窗，开始采集动态数据。sampling 可配置 focus/animation/scroll 采样间隔(ms)',
     inputSchema: s.timelineStartInputSchema,
-  }, async ({ session_id }) => {
+  }, async ({ session_id, sampling }) => {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
     try {
-      const window = await timelineManager.start(session);
+      const window = await timelineManager.start(session, sampling);
       return ok({ window_id: window.id, status: window.status }, '调用 page_action 执行动作');
     } catch (error) {
       return err('TIMELINE_START_FAILED', error instanceof Error ? error.message : String(error));
@@ -307,7 +321,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('page_action', {
-    description: '在时间窗内执行动作（click/hover/type/scroll/keydown）',
+    description: '在时间窗内执行用户动作。click/hover/type 需要 selector（CSS 选择器，从 page_map 提取或从目标项目源码查找 data-testid/id）；scroll 需要 scrollX/scrollY；keydown 需要 key。',
     inputSchema: s.pageActionInputSchema,
   }, async ({ session_id, action, selector, value, scrollX, scrollY, key }) => {
     const session = sessionManager.get(session_id);

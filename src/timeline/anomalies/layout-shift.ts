@@ -14,17 +14,17 @@ export function detectLayoutInstability(events: SemanticEvent[]): Anomaly[] {
 
   // 计算累积 CLS（排除有最近用户输入的 shift）
   let cls = 0;
+  let clsWithInput = 0;
   const sessionWindows: Array<{ start: number; cls: number; shifts: SemanticEvent[] }> = [];
   let currentWindow: { start: number; cls: number; shifts: SemanticEvent[] } | null = null;
 
   for (const event of shiftEvents) {
     const data = event.data as { value: number; hadRecentInput: boolean };
+    const value = data.value ?? 0;
+
     if (data.hadRecentInput) {
-      // 有用户输入的 shift 不计入 CLS
-      if (currentWindow && currentWindow.cls > 0) {
-        sessionWindows.push(currentWindow);
-      }
-      currentWindow = null;
+      clsWithInput += value;
+      // 有用户输入的 shift 不计入标准 CLS，但如果累积过大仍然报告
       continue;
     }
 
@@ -35,7 +35,7 @@ export function detectLayoutInstability(events: SemanticEvent[]): Anomaly[] {
       currentWindow = { start: event.timestamp, cls: 0, shifts: [] };
     }
 
-    currentWindow.cls += data.value;
+    currentWindow.cls += value;
     currentWindow.shifts.push(event);
   }
 
@@ -43,6 +43,7 @@ export function detectLayoutInstability(events: SemanticEvent[]): Anomaly[] {
     sessionWindows.push(currentWindow);
   }
 
+  // 标准 CLS 检测（无用户输入的 shift）
   for (const window of sessionWindows) {
     if (window.cls > CLS_THRESHOLD) {
       anomalies.push({
@@ -61,6 +62,24 @@ export function detectLayoutInstability(events: SemanticEvent[]): Anomaly[] {
         ],
       });
     }
+  }
+
+  // 用户输入引起的 shift 累积过大也报告（用于调试）
+  if (clsWithInput > CLS_THRESHOLD * 2) {
+    anomalies.push({
+      type: 'layout_instability',
+      severity: clsWithInput > 0.5 ? 'high' : 'medium',
+      confidence: 0.7,
+      title: `用户交互引起的布局偏移累积 ${clsWithInput.toFixed(3)}（可能影响体验）`,
+      evidenceEventIds: shiftEvents.filter(e => (e.data as any).hadRecentInput).map(e => e.id),
+      details: { clsWithInput, source: 'user-input' },
+      likelyReason: '用户操作（点击/输入）触发了大量布局偏移，可能影响交互体验',
+      fixHints: [
+        '检查点击事件处理是否触发了大范围重排',
+        '使用 transform 代替 top/left 进行动画',
+        '避免在事件处理中同步修改布局属性',
+      ],
+    });
   }
 
   return anomalies;

@@ -27,7 +27,7 @@ describe('语义编译器', () => {
       status: 'done',
       baseSnapshotRef: '',
       rawEvents: [
-        makeRawEvent({ source: 'rrweb', type: '0', data: { type: 0, addedNodes: ['div'], removedNodes: [] } }),
+        makeRawEvent({ source: 'rrweb', type: '0', data: { type: 3, data: { source: 0, adds: [{ parentId: 1, node: { id: 100, tag: 'div' } }] } } }),
       ],
       semanticEvents: [],
       anomalies: [],

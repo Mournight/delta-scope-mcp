@@ -37,23 +37,57 @@ function mapToSemantic(raw: RawEvent): SemanticEvent | null {
 }
 
 function mapRrwebEvent(raw: RawEvent, base: { id: string; timestamp: number; selector: string | null }): SemanticEvent | null {
-  const data = raw.data as any;
-  const rrwebType = data?.source ?? data?.type ?? raw.type;
+  // rrweb 事件 data 结构: { type: EventType, data: { source: IncrementalSource, ... } }
+  // 内层 data 才是增量快照的实际数据
+  const outer = raw.data as any;
+  const inner = outer?.data ?? outer;
+  const rrwebType = inner?.source ?? outer?.source ?? outer?.type ?? raw.type;
+
+  // 如果 rrweb 事件自带 selector（如滚动事件），优先使用
+  if (inner?.selector && !base.selector) {
+    base = { ...base, selector: inner.selector };
+  }
 
   // rrweb 增量事件类型映射
   switch (rrwebType) {
-    case 0: // IncrementalSnapshotType.Mutation
-      return { ...base, type: 'node_mounted', data: { addedNodes: data.addedNodes ?? [], removedNodes: data.removedNodes ?? [] } };
+    case 0: { // IncrementalSource.Mutation
+      const adds = inner.adds ?? [];
+      const removes = inner.removes ?? [];
+      const texts = inner.texts ?? [];
+      const attrs = inner.attributes ?? [];
+      const total = adds.length + removes.length + texts.length + attrs.length;
+      if (total === 0) return null; // 过滤空 mutation
+
+      const events: SemanticEvent[] = [];
+      if (adds.length > 0) {
+        events.push({ ...base, type: 'node_mounted', data: { count: adds.length, adds: adds.map((a: any) => ({ parentId: a.parentId, nodeId: a.node?.id })) } });
+      }
+      if (removes.length > 0) {
+        events.push({ ...base, type: 'node_unmounted', data: { count: removes.length, removes: removes.map((r: any) => ({ parentId: r.parentId, nodeId: r.id })) } });
+      }
+      if (texts.length > 0) {
+        events.push({ ...base, type: 'text_changed', data: { count: texts.length, texts: texts.map((t: any) => ({ nodeId: t.id, value: t.value?.slice(0, 200) })) } });
+      }
+      if (attrs.length > 0) {
+        const cleanAttrs = attrs.map((a: any) => {
+          const entry: Record<string, unknown> = { nodeId: a.id, key: a.key };
+          if (a.value !== undefined) entry.value = String(a.value).slice(0, 200);
+          return entry;
+        });
+        events.push({ ...base, type: 'style_changed', data: { count: attrs.length, attributes: cleanAttrs } });
+      }
+      return events[0]; // 返回第一个事件（delta 合并管线会处理后续）
+    }
     case 1: // MouseMove
       return null; // 忽略鼠标移动
     case 2: // MouseInteraction
       return null; // 忽略鼠标交互
     case 3: // Scroll
-      return { ...base, type: 'scroll_changed', data: { x: data.x, y: data.y } };
+      return { ...base, type: 'scroll_changed', data: { x: inner.x, y: inner.y } };
     case 4: // ViewportResize
-      return { ...base, type: 'rect_changed', data: { width: data.width, height: data.height } };
+      return { ...base, type: 'rect_changed', data: { from: null, to: { width: inner.width, height: inner.height }, isViewport: true } };
     case 5: // Input
-      return { ...base, type: 'text_changed', data: { value: data.text } };
+      return { ...base, type: 'text_changed', data: { value: inner.text } };
     case 6: // TouchMove
       return null;
     default:
@@ -120,7 +154,7 @@ function mapPerfEvent(raw: RawEvent, base: { id: string; timestamp: number; sele
 }
 
 function mapActionEvent(raw: RawEvent, base: { id: string; timestamp: number; selector: string | null }): SemanticEvent | null {
-  return { ...base, type: 'style_changed', data: { action: raw.type, ...(raw.data as Record<string, unknown>) } };
+  return { ...base, type: 'user_action', data: { action: raw.type, ...(raw.data as Record<string, unknown>) } };
 }
 
 /**

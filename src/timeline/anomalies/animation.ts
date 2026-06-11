@@ -10,13 +10,25 @@ export function detectAnimationMismatch(events: SemanticEvent[]): Anomaly[] {
   // 检测：动画启动但对应元素无实际样式变化
   const animStarted = events.filter(e => e.type === 'animation_started');
   const styleChanges = events.filter(e => e.type === 'style_changed');
+  const animProgressed = events.filter(e => e.type === 'animation_progressed');
+  const rectChanges = events.filter(e => e.type === 'rect_changed');
 
   for (const anim of animStarted) {
     if (!anim.selector) continue;
+    // 检查是否有样式变化
     const hasStyleChange = styleChanges.some(
       e => e.selector === anim.selector && Math.abs(e.timestamp - anim.timestamp) < 500
     );
-    if (!hasStyleChange) {
+    // 检查是否有动画进展（说明动画确实在运行并产生视觉效果）
+    const hasProgress = animProgressed.some(
+      e => e.selector === anim.selector && e.timestamp > anim.timestamp && e.timestamp - anim.timestamp < 1000
+    );
+    // 检查是否有 rect 变化（transition 可能影响布局）
+    const hasRectChange = rectChanges.some(
+      e => e.selector === anim.selector && Math.abs(e.timestamp - anim.timestamp) < 500
+    );
+
+    if (!hasStyleChange && !hasProgress && !hasRectChange) {
       anomalies.push({
         type: 'animation_mismatch',
         severity: 'medium',
@@ -35,7 +47,6 @@ export function detectAnimationMismatch(events: SemanticEvent[]): Anomaly[] {
   }
 
   // 检测：动画未完成就消失
-  const animProgressed = events.filter(e => e.type === 'animation_progressed');
   for (const prog of animProgressed) {
     if (!prog.selector) continue;
     const hasFinished = events.some(

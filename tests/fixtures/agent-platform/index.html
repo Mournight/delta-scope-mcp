@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Platform — DeltaScope 测试</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ═══ Header / Banner landmark ═══ -->
+  <header class="header" role="banner" data-testid="main-header">
+    <div class="logo" data-testid="logo">AgentPlatform</div>
+
+    <!-- Search / Search landmark -->
+    <form class="search-box" role="search" data-testid="search-form">
+      <span class="search-icon">🔍</span>
+      <input class="search-input" data-testid="search-input" type="search" placeholder="搜索 Agent、工具、对话..." aria-label="搜索">
+    </form>
+
+    <!-- Navigation -->
+    <nav class="nav" role="navigation" data-testid="main-nav" aria-label="主导航">
+      <button class="nav-btn active" data-testid="nav-dashboard" role="tab" aria-selected="true">仪表盘</button>
+      <button class="nav-btn" data-testid="nav-agents" role="tab" aria-selected="false">Agents</button>
+      <button class="nav-btn" data-testid="nav-tools" role="tab" aria-selected="false">工具</button>
+      <button class="nav-btn" data-testid="nav-anomaly" role="tab" aria-selected="false">异常测试</button>
+    </nav>
+
+    <button class="btn btn-primary btn-sm" data-testid="open-modal-btn">打开弹窗</button>
+
+    <!-- User avatar with badge -->
+    <div class="user-avatar" data-testid="user-avatar" role="button" aria-label="用户菜单" tabindex="0" style="position:relative">
+      A
+      <span class="badge-dot"></span>
+    </div>
+  </header>
+
+  <div class="main-layout">
+    <!-- ═══ Sidebar / Complementary landmark ═══ -->
+    <aside class="sidebar" role="complementary" data-testid="sidebar" aria-label="侧边导航">
+      <div class="sidebar-section">
+        <div class="sidebar-label">导航</div>
+        <div class="sidebar-item active" data-testid="side-overview"><span class="sidebar-icon">📊</span>概览</div>
+        <div class="sidebar-item" data-testid="side-conversations"><span class="sidebar-icon">💬</span>对话</div>
+        <div class="sidebar-item" data-testid="side-agents"><span class="sidebar-icon">🤖</span>Agent 列表</div>
+        <div class="sidebar-item" data-testid="side-models"><span class="sidebar-icon">🧠</span>模型管理</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">组件演示</div>
+        <div class="sidebar-item" data-testid="side-accordion"><span class="sidebar-icon">📋</span>手风琴</div>
+        <div class="sidebar-item" data-testid="side-tabs"><span class="sidebar-icon">📑</span>标签页</div>
+        <div class="sidebar-item" data-testid="side-stream"><span class="sidebar-icon">⚡</span>流式输出</div>
+        <div class="sidebar-item" data-testid="side-vlist"><span class="sidebar-icon">📜</span>虚拟列表</div>
+        <div class="sidebar-item" data-testid="side-charts"><span class="sidebar-icon">📈</span>图表</div>
+        <div class="sidebar-item" data-testid="side-layers"><span class="sidebar-icon">🎨</span>图层</div>
+        <div class="sidebar-item" data-testid="side-drag"><span class="sidebar-icon">✋</span>拖拽</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">异常注入</div>
+        <div class="sidebar-item" data-testid="side-anomaly"><span class="sidebar-icon">⚠️</span>异常场景</div>
+      </div>
+    </aside>
+
+    <!-- ═══ Main content ═══ -->
+    <main class="content" role="main" data-testid="main-content" id="main-content">
+
+      <!-- ─── Section: 指标卡片 ─── -->
+      <section class="section" role="region" aria-label="核心指标" data-testid="section-metrics">
+        <div class="section-title">核心指标 <span class="section-badge">实时</span></div>
+        <div class="card-grid" data-testid="metrics-grid">
+          <div class="card" data-testid="metric-agents">
+            <div class="card-title">活跃 Agents</div>
+            <div class="counter-value" data-testid="counter-agents" data-target="247">0</div>
+            <span class="card-tag tag-green">在线</span>
+          </div>
+          <div class="card" data-testid="metric-tasks">
+            <div class="card-title">今日任务</div>
+            <div class="counter-value" data-testid="counter-tasks" data-target="1847">0</div>
+            <span class="card-tag tag-blue">处理中</span>
+          </div>
+          <div class="card" data-testid="metric-latency">
+            <div class="card-title">平均延迟</div>
+            <div class="counter-value" data-testid="counter-latency" data-target="120" data-duration="1500">0</div>
+            <span class="card-tag tag-yellow">ms</span>
+          </div>
+          <div class="card" data-testid="metric-errors">
+            <div class="card-title">异常检测</div>
+            <div class="counter-value" data-testid="counter-errors" data-target="8">0</div>
+            <span class="card-tag tag-red">待处理</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 设置面板 (Toggles, Range, Form) ─── -->
+      <section class="section" role="region" aria-label="设置" data-testid="section-settings">
+        <div class="section-title">设置面板 <span class="section-badge">交互</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <!-- Left: toggles -->
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <span style="font-size:13px">启用动画追踪</span>
+              <label class="toggle" data-testid="toggle-anim" data-label="动画追踪">
+                <input type="checkbox" checked><span class="toggle-track"></span><span class="toggle-thumb"></span>
+              </label>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <span style="font-size:13px">异常自动检测</span>
+              <label class="toggle" data-testid="toggle-anomaly" data-label="异常检测">
+                <input type="checkbox" checked><span class="toggle-track"></span><span class="toggle-thumb"></span>
+              </label>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <span style="font-size:13px">聚焦订阅</span>
+              <label class="toggle" data-testid="toggle-focus" data-label="聚焦订阅">
+                <input type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span>
+              </label>
+            </div>
+            <div class="form-group" style="margin-top:16px">
+              <label class="form-label">采样间隔 (ms)</label>
+              <input type="range" class="range-slider" data-testid="range-input" min="50" max="500" value="200" step="50">
+              <div style="font-size:12px;color:var(--text-muted);margin-top:4px">当前值: <span data-testid="range-value">200</span>ms</div>
+            </div>
+          </div>
+          <!-- Right: form -->
+          <form data-testid="demo-form">
+            <div class="form-group">
+              <label class="form-label">Agent 名称</label>
+              <input class="form-input" name="name" data-testid="input-name" data-validate="required" placeholder="输入 Agent 名称...">
+              <div class="form-error">此字段为必填项</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">邮箱</label>
+              <input class="form-input" name="email" data-testid="input-email" data-validate="email" placeholder="user@example.com">
+              <div class="form-error">请输入有效的邮箱地址</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">模型</label>
+              <select class="form-select" name="model" data-testid="select-model">
+                <option value="gpt-4">GPT-4 Turbo</option>
+                <option value="claude-3.5">Claude 3.5 Sonnet</option>
+                <option value="gemini-pro">Gemini Pro</option>
+                <option value="llama-3">Llama 3 70B</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-checkbox">
+                <input type="checkbox" name="enable_log" data-testid="checkbox-log"> 启用日志记录
+              </label>
+            </div>
+            <button class="btn btn-primary" type="submit" data-testid="form-submit">保存设置</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ─── Section: 手风琴 ─── -->
+      <section class="section" role="region" aria-label="常见问题" data-testid="section-accordion">
+        <div class="section-title">常见问题 <span class="section-badge">手风琴</span></div>
+        <div class="accordion" data-testid="accordion">
+          <div class="accordion-item" data-testid="acc-1">
+            <button class="accordion-trigger" aria-expanded="false" data-testid="acc-trigger-1">
+              <span>什么是 DeltaScope？</span>
+              <span class="accordion-icon">▼</span>
+            </button>
+            <div class="accordion-content" data-testid="acc-content-1">
+              DeltaScope 是面向文本模型的前端动态调试 MCP，让不支持图像输入的模型也能理解前端动态行为。通过初始静态界面图谱 + 后续增量 delta + 聚焦订阅追踪的方式工作。
+            </div>
+          </div>
+          <div class="accordion-item" data-testid="acc-2">
+            <button class="accordion-trigger" aria-expanded="false" data-testid="acc-trigger-2">
+              <span>如何检测动画异常？</span>
+              <span class="accordion-icon">▼</span>
+            </button>
+            <div class="accordion-content" data-testid="acc-content-2">
+              系统每 200ms 采样一次动画状态（playState、currentTime、duration），将原始事件编译为语义事件时间线，然后通过 8 类检测器自动识别异常。
+            </div>
+          </div>
+          <div class="accordion-item" data-testid="acc-3">
+            <button class="accordion-trigger" aria-expanded="false" data-testid="acc-trigger-3">
+              <span>支持哪些异常检测？</span>
+              <span class="accordion-icon">▼</span>
+            </button>
+            <div class="accordion-content" data-testid="acc-content-3">
+              8 类：可见性异常、几何异常、堆叠遮挡、动画不匹配、布局不稳定、主线程卡顿、滚动关联问题、状态渲染不一致。
+            </div>
+          </div>
+          <div class="accordion-item" data-testid="acc-4">
+            <button class="accordion-trigger" aria-expanded="false" data-testid="acc-trigger-4">
+              <span>聚焦订阅如何节省 token？</span>
+              <span class="accordion-icon">▼</span>
+            </button>
+            <div class="accordion-content" data-testid="acc-content-4">
+              模型不用全页全量追踪，而是先选择它关心的元素或区域，只追这些目标及其关联元素的关键字段。系统会自动扩展父容器链、Flex/Grid 兄弟、覆盖层等关联节点。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 标签页 ─── -->
+      <section class="section" role="region" aria-label="数据分析" data-testid="section-tabs">
+        <div class="section-title">数据分析 <span class="section-badge">标签页</span></div>
+        <div class="tabs" data-testid="tabs">
+          <div class="tab-list" role="tablist">
+            <button class="tab-btn active" role="tab" data-testid="tab-overview" aria-selected="true">概览</button>
+            <button class="tab-btn" role="tab" data-testid="tab-detail" aria-selected="false">详情</button>
+            <button class="tab-btn" role="tab" data-testid="tab-config" aria-selected="false">配置</button>
+            <button class="tab-btn" role="tab" data-testid="tab-dynamic" aria-selected="false">动态面板</button>
+          </div>
+          <div class="tab-panel active" role="tabpanel" data-testid="panel-overview">
+            <p style="margin-bottom:12px;color:var(--text-secondary)">概览面板：展示核心指标和趋势数据。</p>
+            <div class="progress-track" data-testid="progress-overview">
+              <div class="progress-fill" data-testid="progress-fill-overview" data-target="75" style="width:0%"></div>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:12px">
+              <div class="chip" data-testid="chip-agent"><span>Agent</span><span class="chip-close">×</span></div>
+              <div class="chip" data-testid="chip-mcp"><span>MCP</span><span class="chip-close">×</span></div>
+              <div class="chip" data-testid="chip-timeline"><span>Timeline</span><span class="chip-close">×</span></div>
+            </div>
+          </div>
+          <div class="tab-panel" role="tabpanel" data-testid="panel-detail">
+            <p style="margin-bottom:12px;color:var(--text-secondary)">详情面板：展示详细数据和图表。</p>
+            <div class="chart-container" data-testid="chart-area-1">
+              <canvas class="chart-canvas" data-testid="line-chart"></canvas>
+            </div>
+          </div>
+          <div class="tab-panel" role="tabpanel" data-testid="panel-config">
+            <p style="margin-bottom:12px;color:var(--text-secondary)">配置面板：可调整参数和阈值。</p>
+            <div class="form-group">
+              <label class="form-label">CLS 阈值</label>
+              <input class="form-input" type="number" data-testid="cls-threshold" value="0.1" step="0.01">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Longtask 阈值 (ms)</label>
+              <input class="form-input" type="number" data-testid="jank-threshold" value="200">
+            </div>
+            <div contenteditable="true" class="contenteditable-block" data-testid="contenteditable-area" role="textbox" aria-label="可编辑内容">
+              这是一个可编辑区域，测试 text_changed 事件。点击这里输入文字...
+            </div>
+          </div>
+          <div class="tab-panel" role="tabpanel" data-testid="panel-dynamic">
+            <p style="margin-bottom:12px;color:var(--text-secondary)">动态面板：点击按钮注入/清除 DOM 内容，测试 node_mounted/unmounted。</p>
+            <button class="btn btn-primary btn-sm" data-testid="inject-panel-btn">注入内容</button>
+            <div data-testid="dynamic-panel-content" style="margin-top:12px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 流式输出 + Markdown ─── -->
+      <section class="section" role="region" aria-label="AI 对话" data-testid="section-stream">
+        <div class="section-title">AI 流式输出 <span class="section-badge">Markdown</span></div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn btn-primary btn-sm" data-testid="start-stream-btn">开始流式输出</button>
+          <button class="btn btn-ghost btn-sm" data-testid="stop-stream-btn">停止</button>
+        </div>
+        <div class="progress-track" style="margin-bottom:12px">
+          <div class="progress-fill" data-testid="stream-progress" style="width:0%"></div>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px">进度: <span data-testid="stream-progress-text">0%</span></div>
+        <div data-testid="stream-output">
+          <div class="md-container" style="min-height:200px;color:var(--text-muted);font-size:13px">
+            点击"开始流式输出"按钮，模拟大模型逐字输出 Markdown 内容...
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 动画演示 ─── -->
+      <section class="section reveal" role="region" aria-label="动画演示" data-testid="section-animations">
+        <div class="section-title">动画演示 <span class="section-badge">Web Animations API</span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px;text-align:center">
+          <div>
+            <div style="width:60px;height:60px;margin:0 auto;border:3px solid var(--accent-blue);border-radius:50%" data-testid="anim-ring"></div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px">旋转环</div>
+          </div>
+          <div>
+            <div style="width:24px;height:24px;margin:0 auto;background:var(--accent-purple);border-radius:50%" data-testid="anim-ball"></div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px">弹跳球</div>
+          </div>
+          <div>
+            <div style="height:40px;margin:0 auto;background:linear-gradient(90deg,#3b82f6,#8b5cf6,#ec4899);background-size:200% 100%;border-radius:8px" data-testid="anim-gradient"></div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px">渐变流动</div>
+          </div>
+          <div>
+            <div style="font-size:20px;font-weight:700;color:var(--accent-yellow)" data-testid="anim-blink">⚡ LIVE</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px">文字闪烁</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <div class="orbit-container" data-testid="orbit">
+            <div class="orbit-center"></div>
+            <div class="orbit-dot"></div>
+            <div class="orbit-dot"></div>
+            <div class="orbit-dot"></div>
+          </div>
+          <div>
+            <div class="wave-loader" data-testid="wave-loader">
+              <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px">波浪加载</div>
+          </div>
+          <div>
+            <div class="morph-shape" data-testid="morph-shape"></div>
+            <div style="font-size:11px;color:var(--text-muted)">变形体 (可点击)</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 视差 + 滚动显示 ─── -->
+      <section class="section reveal-left" role="region" aria-label="视差效果" data-testid="section-parallax">
+        <div class="section-title">视差滚动 <span class="section-badge">scroll-driven</span></div>
+        <div class="parallax-section" data-testid="parallax-container">
+          <div class="parallax-bg" data-speed="0.3"></div>
+          <div class="parallax-content">
+            <h3 style="font-size:18px;margin-bottom:8px">视差效果演示</h3>
+            <p style="color:var(--text-secondary);font-size:13px">滚动此区域时，背景以不同速度移动，产生深度感。</p>
+            <p style="color:var(--text-muted);font-size:12px;margin-top:8px">DeltaScope 能追踪 scroll_changed 事件和 rect_changed 的关联。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: Stagger 动画 ─── -->
+      <section class="section reveal-right" role="region" aria-label="交错动画" data-testid="section-stagger">
+        <div class="section-title">交错动画 <span class="section-badge">stagger</span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px" data-testid="stagger-grid">
+          <div class="stagger-item reveal-scale" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:16px;text-align:center;opacity:0;transform:scale(0.85)">
+            <div style="font-size:24px">📊</div><div style="font-size:11px;margin-top:4px">分析</div>
+          </div>
+          <div class="stagger-item reveal-scale" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:16px;text-align:center;opacity:0;transform:scale(0.85)">
+            <div style="font-size:24px">🔍</div><div style="font-size:11px;margin-top:4px">搜索</div>
+          </div>
+          <div class="stagger-item reveal-scale" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:16px;text-align:center;opacity:0;transform:scale(0.85)">
+            <div style="font-size:24px">⚡</div><div style="font-size:11px;margin-top:4px">加速</div>
+          </div>
+          <div class="stagger-item reveal-scale" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:16px;text-align:center;opacity:0;transform:scale(0.85)">
+            <div style="font-size:24px">🎯</div><div style="font-size:11px;margin-top:4px">聚焦</div>
+          </div>
+          <div class="stagger-item reveal-scale" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:16px;text-align:center;opacity:0;transform:scale(0.85)">
+            <div style="font-size:24px">🛡️</div><div style="font-size:11px;margin-top:4px">防护</div>
+          </div>
+          <div class="stagger-item reveal-scale" style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:16px;text-align:center;opacity:0;transform:scale(0.85)">
+            <div style="font-size:24px">🚀</div><div style="font-size:11px;margin-top:4px">部署</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 粒子场 ─── -->
+      <section class="section" role="region" aria-label="粒子效果" data-testid="section-particles">
+        <div class="section-title">粒子场 <span class="section-badge">持续动画</span></div>
+        <div class="particle-field" data-testid="particle-field"></div>
+      </section>
+
+      <!-- ─── Section: 图表 ─── -->
+      <section class="section" role="region" aria-label="图表" data-testid="section-charts">
+        <div class="section-title">数据图表 <span class="section-badge">Canvas</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="chart-container">
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">月度趋势</div>
+            <canvas class="chart-canvas" data-testid="bar-chart"></canvas>
+          </div>
+          <div class="chart-container">
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">实时监控</div>
+            <canvas class="chart-canvas" data-testid="live-chart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 虚拟列表 ─── -->
+      <section class="section" role="region" aria-label="虚拟列表" data-testid="section-vlist">
+        <div class="section-title">虚拟滚动列表 <span class="section-badge">10,000 项</span></div>
+        <div class="virtual-list" data-testid="virtual-list"></div>
+      </section>
+
+      <!-- ─── Section: 无限滚动列表 ─── -->
+      <section class="section" role="region" aria-label="无限列表" data-testid="section-infinite">
+        <div class="section-title">无限滚动列表 <span class="section-badge">动态加载</span></div>
+        <div style="max-height:300px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius)" data-testid="infinite-scroll-list">
+          <div data-testid="scroll-list-content"></div>
+          <div style="padding:12px;text-align:center;color:var(--text-muted);display:none" data-testid="scroll-loading">⏳ 加载中...</div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 拖拽排序 ─── -->
+      <section class="section" role="region" aria-label="拖拽" data-testid="section-drag">
+        <div class="section-title">拖拽排序 <span class="section-badge">drag & drop</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">源区域</div>
+            <div class="drag-zone" data-testid="drag-zone-1" data-label="源区域">
+              <div class="drag-item" data-testid="drag-item-1">🤖 Agent Alpha</div>
+              <div class="drag-item" data-testid="drag-item-2">🧠 Agent Beta</div>
+              <div class="drag-item" data-testid="drag-item-3">⚡ Agent Gamma</div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">目标区域</div>
+            <div class="drag-zone" data-testid="drag-zone-2" data-label="目标区域"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 图层堆叠 (overlay) ─── -->
+      <section class="section" role="region" aria-label="图层" data-testid="section-layers">
+        <div class="section-title">图层堆叠 <span class="section-badge">overlay 检测</span></div>
+        <div class="layer-arena" data-testid="layer-stack">
+          <div class="layer-block" data-testid="layer-1" style="top:0;left:0;width:180px;height:80px;background:rgba(59,130,246,0.2);border:1px solid var(--accent-blue);z-index:10">z-index: 10</div>
+          <div class="layer-block" data-testid="layer-2" style="top:30px;left:80px;width:180px;height:80px;background:rgba(139,92,246,0.2);border:1px solid var(--accent-purple);z-index:20">z-index: 20</div>
+          <div class="layer-block" data-testid="layer-3" style="top:60px;left:160px;width:180px;height:80px;background:rgba(236,72,153,0.2);border:1px solid var(--accent-pink);z-index:30">z-index: 30</div>
+          <div class="layer-block" data-testid="layer-4" style="top:90px;left:240px;width:180px;height:80px;background:rgba(34,197,94,0.2);border:1px solid var(--accent-green);z-index:40">z-index: 40</div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 骨架屏 ─── -->
+      <section class="section" role="region" aria-label="骨架屏" data-testid="section-skeleton">
+        <div class="section-title">骨架屏 <span class="section-badge">加载状态</span></div>
+        <button class="btn btn-ghost btn-sm" data-testid="toggle-skeleton" style="margin-bottom:12px">切换骨架屏</button>
+        <div data-testid="skeleton-area">
+          <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+            <div class="skeleton skeleton-avatar"></div>
+            <div style="flex:1"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-text" style="width:80%"></div></div>
+          </div>
+          <div class="skeleton skeleton-card" style="margin-bottom:8px"></div>
+          <div class="skeleton skeleton-text"></div>
+          <div class="skeleton skeleton-text"></div>
+          <div class="skeleton skeleton-text" style="width:60%"></div>
+        </div>
+        <div data-testid="skeleton-content" style="display:none">
+          <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+            <div style="width:40px;height:40px;border-radius:50%;background:var(--accent-blue);display:flex;align-items:center;justify-content:center;font-weight:600">A</div>
+            <div><div style="font-weight:600">Agent Alpha</div><div style="font-size:12px;color:var(--text-muted)">在线 · 运行中</div></div>
+          </div>
+          <p style="color:var(--text-secondary);font-size:13px">内容已加载完成。骨架屏用于在数据加载期间提供视觉占位符，改善用户感知性能。</p>
+        </div>
+      </section>
+
+      <!-- ─── Section: Timeline 演示 ─── -->
+      <section class="section" role="region" aria-label="时间线" data-testid="section-timeline">
+        <div class="section-title">事件时间线 <span class="section-badge">演示</span></div>
+        <div data-testid="timeline-list">
+          <div class="timeline-item" data-testid="tl-1">
+            <div class="timeline-dot" style="background:var(--accent-green)"></div>
+            <div><div style="font-weight:500;font-size:13px">session_create</div><div style="font-size:11px;color:var(--text-muted)">创建浏览器会话 — 120ms</div></div>
+          </div>
+          <div class="timeline-item" data-testid="tl-2">
+            <div class="timeline-dot" style="background:var(--accent-blue)"></div>
+            <div><div style="font-weight:500;font-size:13px">page_open</div><div style="font-size:11px;color:var(--text-muted)">打开目标页面 — 850ms</div></div>
+          </div>
+          <div class="timeline-item" data-testid="tl-3">
+            <div class="timeline-dot" style="background:var(--accent-purple)"></div>
+            <div><div style="font-weight:500;font-size:13px">page_map</div><div style="font-size:11px;color:var(--text-muted)">生成页面结构图谱 — 230ms</div></div>
+          </div>
+          <div class="timeline-item" data-testid="tl-4">
+            <div class="timeline-dot" style="background:var(--accent-yellow)"></div>
+            <div><div style="font-weight:500;font-size:13px">focus_set</div><div style="font-size:11px;color:var(--text-muted)">设置聚焦目标 — 15ms</div></div>
+          </div>
+          <div class="timeline-item" data-testid="tl-5">
+            <div class="timeline-dot" style="background:var(--accent-pink)"></div>
+            <div><div style="font-weight:500;font-size:13px">timeline_start → page_action → timeline_stop</div><div style="font-size:11px;color:var(--text-muted)">录制 + 动作 + 编译 — 1.2s</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 异常注入场景 ─── -->
+      <section class="section" role="region" aria-label="异常注入" data-testid="section-anomaly">
+        <div class="section-title">异常注入场景 <span class="section-badge">8 类覆盖</span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:16px">
+          <button class="btn btn-danger btn-sm" data-testid="trigger-visibility-anomaly">1. 可见性异常</button>
+          <button class="btn btn-danger btn-sm" data-testid="trigger-geometry-anomaly">2. 几何异常</button>
+          <button class="btn btn-danger btn-sm" data-testid="trigger-stacking">3. 堆叠遮挡</button>
+          <button class="btn btn-danger btn-sm" data-testid="trigger-animation-mismatch">4. 动画不匹配</button>
+          <button class="btn btn-danger btn-sm" data-testid="trigger-layout-shift">5. 布局偏移 (CLS)</button>
+          <button class="btn btn-danger btn-sm" data-testid="trigger-jank">6. 主线程卡顿</button>
+          <button class="btn btn-danger btn-sm" data-testid="trigger-scroll-issue">7. 滚动脱离</button>
+          <button class="btn btn-danger btn-sm" data-testid="trigger-vanish">8a. 点击消失</button>
+          <button class="btn btn-danger btn-sm" data-testid="trigger-no-change">8b. 点击无变化</button>
+        </div>
+        <div data-testid="anomaly-output" style="min-height:60px;padding:8px;border:1px dashed var(--border);border-radius:8px;position:relative">
+          <div style="font-size:12px;color:var(--text-muted)">异常元素将在此区域创建...</div>
+        </div>
+        <!-- 高 z-index 覆盖层 (stacking_anomaly) -->
+        <div data-testid="anomaly-overlay" style="display:none;position:fixed;top:50%;left:50%;width:300px;height:150px;transform:translate(-50%,-50%);background:rgba(239,68,68,0.9);z-index:1500;border-radius:12px;padding:20px;color:white;font-weight:600;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.5)">
+          ⚠️ 高 z-index 覆盖层<br><span style="font-size:12px;font-weight:400;opacity:0.8">z-index: 1500 — 遮挡下方元素</span>
+        </div>
+      </section>
+
+      <!-- ─── Section: 滚动脱离测试目标 ─── -->
+      <div data-testid="scroll-victim" style="transition:margin-top 0.5s;padding:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;margin-top:0">
+        <div style="font-size:13px">🎯 滚动脱离测试目标元素</div>
+        <div style="font-size:11px;color:var(--text-muted)">点击"滚动脱离"按钮后，此元素将被推到视口之外</div>
+      </div>
+
+      <!-- ─── Section: 状态渲染不匹配测试 ─── -->
+      <section class="section" role="region" aria-label="状态测试" data-testid="section-state">
+        <div class="section-title">状态渲染测试 <span class="section-badge">state_render_mismatch</span></div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <button class="btn btn-ghost anomaly-click-vanish" data-testid="btn-vanish-test">点击后消失</button>
+          <button class="btn btn-ghost" data-testid="btn-noop-test">点击无变化</button>
+          <button class="btn btn-primary" data-testid="btn-correct-test">点击正常响应</button>
+        </div>
+      </section>
+
+      <!-- ─── Section: Dropdown + Tooltip ─── -->
+      <section class="section reveal" role="region" aria-label="下拉菜单" data-testid="section-dropdown">
+        <div class="section-title">下拉菜单 & 工具提示 <span class="section-badge">overlay</span></div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+          <div class="dropdown" data-testid="dropdown-1">
+            <button class="btn btn-ghost" data-testid="dropdown-trigger-1">操作菜单 ▾</button>
+            <div class="dropdown-menu" data-testid="dropdown-menu-1">
+              <div class="dropdown-item" data-testid="dd-item-edit">✏️ 编辑</div>
+              <div class="dropdown-item" data-testid="dd-item-copy">📋 复制</div>
+              <div class="dropdown-divider"></div>
+              <div class="dropdown-item" data-testid="dd-item-delete" style="color:var(--accent-red)">🗑️ 删除</div>
+            </div>
+          </div>
+          <div class="dropdown" data-testid="dropdown-2">
+            <button class="btn btn-ghost" data-testid="dropdown-trigger-2">模型选择 ▾</button>
+            <div class="dropdown-menu" data-testid="dropdown-menu-2">
+              <div class="dropdown-item">GPT-4 Turbo</div>
+              <div class="dropdown-item">Claude 3.5 Sonnet</div>
+              <div class="dropdown-item">Gemini Pro</div>
+              <div class="dropdown-item">Llama 3 70B</div>
+            </div>
+          </div>
+          <div class="tooltip-trigger" data-testid="tooltip-1">
+            <button class="btn btn-ghost">悬停提示</button>
+            <div class="tooltip" data-testid="tooltip-content-1">这是一个 tooltip 提示</div>
+          </div>
+          <div class="tooltip-trigger" data-testid="tooltip-2">
+            <button class="btn btn-ghost">另一个提示</button>
+            <div class="tooltip" data-testid="tooltip-content-2">DeltaScope MCP 工具</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 对话列表 (数据驱动) ─── -->
+      <section class="section" role="region" aria-label="对话" data-testid="section-conversations">
+        <div class="section-title">最近对话 <span class="section-badge">数据</span></div>
+        <div data-testid="conversation-list">
+          <div style="display:flex;gap:12px;padding:10px;border-bottom:1px solid var(--border)" data-testid="conv-1">
+            <div class="user-avatar" style="width:32px;height:32px;font-size:12px">U</div>
+            <div><div style="font-size:13px;font-weight:500">帮我分析前端性能</div><div style="font-size:11px;color:var(--text-muted)">2 分钟前 · Agent Alpha</div></div>
+          </div>
+          <div style="display:flex;gap:12px;padding:10px;border-bottom:1px solid var(--border)" data-testid="conv-2">
+            <div class="user-avatar" style="width:32px;height:32px;font-size:12px;background:linear-gradient(135deg,var(--accent-green),var(--accent-cyan))">A</div>
+            <div><div style="font-size:13px;font-weight:500">检测页面布局偏移</div><div style="font-size:11px;color:var(--text-muted)">15 分钟前 · Agent Beta</div></div>
+          </div>
+          <div style="display:flex;gap:12px;padding:10px" data-testid="conv-3">
+            <div class="user-avatar" style="width:32px;height:32px;font-size:12px;background:linear-gradient(135deg,var(--accent-pink),var(--accent-yellow))">G</div>
+            <div><div style="font-size:13px;font-weight:500">动画状态追踪调试</div><div style="font-size:11px;color:var(--text-muted)">1 小时前 · Agent Gamma</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── Section: 状态指示器 ─── -->
+      <section class="section" role="region" aria-label="服务状态" data-testid="section-status">
+        <div class="section-title">服务状态 <span class="section-badge">实时</span></div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;gap:8px;font-size:13px" data-testid="status-1">
+            <span class="status-dot online"></span> Agent Alpha — 运行中
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:13px" data-testid="status-2">
+            <span class="status-dot online"></span> Agent Beta — 运行中
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:13px" data-testid="status-3">
+            <span class="status-dot busy"></span> Agent Gamma — 忙碌
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:13px" data-testid="status-4">
+            <span class="status-dot offline"></span> Agent Delta — 离线
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ═══ Footer / Contentinfo landmark ═══ -->
+  <footer class="footer" role="contentinfo" data-testid="main-footer">
+    AgentPlatform &copy; 2025 — DeltaScope MCP 测试平台 · 23 个工具 · 8 类异常检测 · 17 种语义事件
+  </footer>
+</div>
+
+<!-- ═══ Overlays ═══ -->
+<!-- Modal -->
+<div class="modal-backdrop" data-testid="modal-backdrop">
+  <div class="modal-panel" data-testid="modal" role="dialog" aria-label="确认操作">
+    <div class="modal-header">
+      <div class="modal-title" data-testid="modal-title">确认操作</div>
+      <button class="modal-close" data-testid="modal-close" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body" data-testid="modal-body">
+      你确定要执行此操作吗？此操作将创建一个新的浏览器会话并开始录制时间线。
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" data-testid="modal-cancel">取消</button>
+      <button class="btn btn-primary" data-testid="modal-confirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Drawer -->
+<div class="drawer-backdrop" data-testid="drawer-backdrop"></div>
+<div class="drawer" data-testid="drawer" role="complementary" aria-label="通知中心">
+  <h3 style="margin-bottom:16px;font-size:16px">通知中心</h3>
+  <div data-testid="drawer-content">
+    <div style="padding:10px;border-bottom:1px solid var(--border);font-size:13px">🔔 新功能：聚焦订阅已上线</div>
+    <div style="padding:10px;border-bottom:1px solid var(--border);font-size:13px">🔧 修复：布局位移检测更准确</div>
+    <div style="padding:10px;border-bottom:1px solid var(--border);font-size:13px">✨ 更新：动画追踪支持 Web Animations API</div>
+    <div style="padding:10px;font-size:13px">📊 新增：Canvas 图表渲染追踪</div>
+  </div>
+  <button class="btn btn-ghost" data-testid="drawer-close" style="margin-top:16px;width:100%">关闭</button>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" data-testid="toast-container"></div>
+
+<!-- FAB with badge -->
+<button class="fab" data-testid="open-drawer-btn" aria-label="打开通知">🔔</button>
+
+<!-- Scripts -->
+<script src="js/data.js"></script>
+<script src="js/markdown.js"></script>
+<script src="js/components.js"></script>
+<script src="js/animations.js"></script>
+<script src="js/virtual-list.js"></script>
+<script src="js/drag-drop.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/anomalies.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

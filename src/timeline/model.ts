@@ -20,6 +20,7 @@ export type SemanticEventType =
   | 'animation_started' | 'animation_progressed' | 'animation_finished'
   | 'layout_shift_detected' | 'longtask_detected'
   | 'overlay_appeared' | 'overlap_detected'
+  | 'user_action'
   | 'stable';
 
 /** 语义事件 */

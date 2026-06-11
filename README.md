@@ -170,7 +170,7 @@ npm start
 | `focus_add` | 追加聚焦目标 |
 | `focus_clear` | 清除聚焦 |
 | `focus_preview` | 预览聚焦范围 |
-| `timeline_start` | 开启时间窗 |
+| `timeline_start` | 开启时间窗（支持自定义采样率） |
 | `page_action` | 执行动作 |
 | `timeline_stop` | 停止录制并编译 |
 | `timeline_sample` | 中间采样 |
@@ -256,6 +256,51 @@ src/
     ├── time.ts                 # 高精度时间戳
     └── json.ts                 # JSON / NDJSON 工具
 ```
+
+## 语义事件类型（17 种）
+
+| 类型 | 说明 |
+|------|------|
+| `node_mounted` | DOM 节点新增 |
+| `node_unmounted` | DOM 节点移除 |
+| `visibility_changed` | 可见性变化 |
+| `rect_changed` | 位置/尺寸变化 |
+| `style_changed` | 样式属性变化 |
+| `text_changed` | 文本内容变化 |
+| `entered_viewport` | 元素进入视口 |
+| `scroll_changed` | 滚动位置变化 |
+| `animation_started` | 动画开始 |
+| `animation_progressed` | 动画进行中 |
+| `animation_finished` | 动画结束 |
+| `layout_shift_detected` | 布局偏移 |
+| `longtask_detected` | 长任务 |
+| `overlay_appeared` | 覆盖层出现 |
+| `overlap_detected` | 元素重叠 |
+| `user_action` | 用户操作（click/hover/type/scroll/keydown） |
+| `stable` | 稳定状态 |
+
+## 采样配置
+
+`timeline_start` 支持自定义采样率：
+
+```json
+{
+  "session_id": "sess_xxx",
+  "sampling": {
+    "focus": 50,
+    "animation": 100,
+    "scroll": 80
+  }
+}
+```
+
+| 参数 | 默认值 | 范围 | 说明 |
+|------|--------|------|------|
+| `focus` | 100ms | 16-5000 | 聚焦属性轮询间隔 |
+| `animation` | 200ms | 16-5000 | 动画采样间隔 |
+| `scroll` | 100ms | 16-5000 | 滚动节流间隔 |
+
+不传则使用默认值。
 
 ## License
 

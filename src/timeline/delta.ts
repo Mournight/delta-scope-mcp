@@ -106,6 +106,7 @@ export function mergeAnimationProgress(events: SemanticEvent[]): SemanticEvent[]
 
 /**
  * 过滤非 focus 节点的事件
+ * 精确匹配 — 后代元素的选择器已通过 expandRelations 加入 focusSelectors
  */
 export function filterByFocus(events: SemanticEvent[], focusSelectors: Set<string>): SemanticEvent[] {
   if (focusSelectors.size === 0) return events;

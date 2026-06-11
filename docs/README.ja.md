@@ -167,7 +167,7 @@ npm install -g delta-scope
 | `focus_add` | フォーカス対象追加 |
 | `focus_clear` | フォーカスクリア |
 | `focus_preview` | フォーカス範囲プレビュー |
-| `timeline_start` | タイムウィンドウ開始 |
+| `timeline_start` | タイムウィンドウ開始（カスタムサンプリングレート対応） |
 | `page_action` | アクション実行 |
 | `timeline_stop` | 録画停止＆コンパイル |
 | `timeline_sample` | 中間サンプリング |
@@ -253,6 +253,51 @@ src/
     ├── time.ts                 # 高精度タイムスタンプ
     └── json.ts                 # JSON / NDJSON ユーティリティ
 ```
+
+## 意味イベントタイプ（17 種類）
+
+| タイプ | 説明 |
+|--------|------|
+| `node_mounted` | DOM ノード追加 |
+| `node_unmounted` | DOM ノード削除 |
+| `visibility_changed` | 可視性変化 |
+| `rect_changed` | 位置/サイズ変化 |
+| `style_changed` | スタイル属性変化 |
+| `text_changed` | テキスト内容変化 |
+| `entered_viewport` | 要素がビューポートに入った |
+| `scroll_changed` | スクロール位置変化 |
+| `animation_started` | アニメーション開始 |
+| `animation_progressed` | アニメーション進行中 |
+| `animation_finished` | アニメーション終了 |
+| `layout_shift_detected` | レイアウトシフト |
+| `longtask_detected` | ロングタスク |
+| `overlay_appeared` | オーバーレイ出現 |
+| `overlap_detected` | 要素重複 |
+| `user_action` | ユーザーアクション（click/hover/type/scroll/keydown） |
+| `stable` | 安定状態 |
+
+## サンプリング設定
+
+`timeline_start` はカスタムサンプリングレートをサポート：
+
+```json
+{
+  "session_id": "sess_xxx",
+  "sampling": {
+    "focus": 50,
+    "animation": 100,
+    "scroll": 80
+  }
+}
+```
+
+| パラメータ | デフォルト | 範囲 | 説明 |
+|-----------|-----------|------|------|
+| `focus` | 100ms | 16-5000 | フォーカス属性ポーリング間隔 |
+| `animation` | 200ms | 16-5000 | アニメーションサンプリング間隔 |
+| `scroll` | 100ms | 16-5000 | スロットル間隔 |
+
+省略時はデフォルト値を使用。
 
 ## ライセンス
 

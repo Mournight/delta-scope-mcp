@@ -12,6 +12,12 @@ import { compileWindow } from './compiler.js';
 import type { RawEvent, TimelineWindow } from './model.js';
 import { generateEventId, generateWindowId } from '../utils/ids.js';
 import { unixTimeMs } from '../utils/time.js';
+
+export interface SamplingConfig {
+  focus?: number;
+  animation?: number;
+  scroll?: number;
+}
 import { createModuleLogger } from '../utils/logger.js';
 
 const log = createModuleLogger('timeline-manager');
@@ -29,6 +35,7 @@ interface SessionTimelineState {
   initScriptReady: boolean;
   diagnosticsReady: boolean;
   runtimeUrl: string | null;
+  samplingConfig?: SamplingConfig;
 }
 
 const states = new Map<string, SessionTimelineState>();
@@ -140,6 +147,7 @@ function handleBridgePayload(sessionId: string, payload: string): void {
     case 'focus/stopped':
     case 'animation/started':
     case 'animation/stopped':
+    case 'recording/started':
       appendRawEvent(sessionId, {
         timestamp,
         source: 'log',
@@ -294,7 +302,7 @@ async function persistCompiledArtifacts(session: SessionContext, window: Timelin
 }
 
 export class TimelineManager {
-  async start(session: SessionContext): Promise<TimelineWindow> {
+  async start(session: SessionContext, sampling?: SamplingConfig): Promise<TimelineWindow> {
     const state = getState(session.id);
     if (state.window && state.window.status === 'recording') {
       throw new Error(`会话 ${session.id} 已存在录制中的时间窗`);
@@ -318,13 +326,14 @@ export class TimelineManager {
 
     state.window = window;
     state.keyframes = [];
+    state.samplingConfig = sampling;
 
     attachDiagnostics(session, state);
     await ensureRuntimeOnPage(session, state);
     await applyFocusTargets(session);
-    await session.page.evaluate(async () => {
-      await (globalThis as any).__deltaScope?.startRecording?.();
-    }).catch((error) => {
+    await session.page.evaluate(async (cfg: SamplingConfig | undefined) => {
+      await (globalThis as any).__deltaScope?.startRecording?.(cfg);
+    }, sampling).catch((error) => {
       throw new Error(`启动页面录制失败: ${error instanceof Error ? error.message : String(error)}`);
     });
 
@@ -346,9 +355,9 @@ export class TimelineManager {
 
     await ensureRuntimeOnPage(session, state);
     await applyFocusTargets(session);
-    await session.page.evaluate(async () => {
-      await (globalThis as any).__deltaScope?.startRecording?.();
-    }).catch(() => {});
+    await session.page.evaluate(async (cfg: SamplingConfig | undefined) => {
+      await (globalThis as any).__deltaScope?.startRecording?.(cfg);
+    }, state.samplingConfig).catch(() => {});
   }
 
   recordAction(sessionId: string, action: string, data: Record<string, unknown>): void {

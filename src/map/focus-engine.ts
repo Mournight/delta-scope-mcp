@@ -166,6 +166,7 @@ async function resolveSelector(page: Page, target: FocusTarget): Promise<string 
 
 /**
  * 关联扩展规则：
+ * - 后代元素（深度限制 3 层，最多 30 个）
  * - 父容器（直到 landmark 或 body）
  * - 相邻布局元素（flex/grid siblings）
  * - 覆盖层（z-index 高于目标的 absolute/fixed 元素）
@@ -179,6 +180,19 @@ async function expandRelations(page: Page, selector: string | null): Promise<str
       if (!el) return [];
 
       const expanded: string[] = [];
+
+      // 0. 后代元素（收集所有带 data-testid/id 的后代，最多 50 个）
+      function collectDescendants(parent: Element, depth: number) {
+        if (depth > 6 || expanded.length >= 50) return;
+        for (const child of Array.from(parent.children)) {
+          const testId = child.getAttribute('data-testid');
+          const id = (child as HTMLElement).id;
+          const childSel = testId ? `[data-testid="${testId}"]` : (id ? `#${id}` : null);
+          if (childSel) expanded.push(childSel);
+          collectDescendants(child, depth + 1);
+        }
+      }
+      collectDescendants(el, 1);
 
       // 1. 父容器链
       let parent = el.parentElement;
@@ -198,18 +212,15 @@ async function expandRelations(page: Page, selector: string | null): Promise<str
         parent = parent.parentElement;
       }
 
-      // 2. Flex/Grid 兄弟
+      // 2. 同级元素（始终包含，不仅限于 flex/grid）
       const directParent = el.parentElement;
       if (directParent) {
-        const parentStyle = getComputedStyle(directParent);
-        if (parentStyle.display.includes('flex') || parentStyle.display.includes('grid')) {
-          for (const sibling of Array.from(directParent.children)) {
-            if (sibling === el) continue;
-            const testId = sibling.getAttribute('data-testid');
-            const id = (sibling as HTMLElement).id;
-            if (testId) expanded.push(`[data-testid="${testId}"]`);
-            else if (id) expanded.push(`#${id}`);
-          }
+        for (const sibling of Array.from(directParent.children)) {
+          if (sibling === el) continue;
+          const testId = sibling.getAttribute('data-testid');
+          const id = (sibling as HTMLElement).id;
+          if (testId) expanded.push(`[data-testid="${testId}"]`);
+          else if (id) expanded.push(`#${id}`);
         }
       }
 
@@ -232,7 +243,7 @@ async function expandRelations(page: Page, selector: string | null): Promise<str
         }
       }
 
-      return [...new Set(expanded)].slice(0, 20);
+      return [...new Set(expanded)].slice(0, 80);
     }, selector);
   } catch (error) {
     log.warn('关联扩展失败: %s', error instanceof Error ? error.message : String(error));

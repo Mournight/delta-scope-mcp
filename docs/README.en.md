@@ -167,7 +167,7 @@ Config simplifies to `"command": "delta-scope"` (no args needed).
 | `focus_add` | Add focus targets |
 | `focus_clear` | Clear focus |
 | `focus_preview` | Preview focus scope |
-| `timeline_start` | Start timeline window |
+| `timeline_start` | Start timeline window (supports custom sampling rates) |
 | `page_action` | Execute action |
 | `timeline_stop` | Stop recording & compile |
 | `timeline_sample` | Mid-point sampling |
@@ -253,6 +253,51 @@ src/
     ├── time.ts                 # High-precision timestamp
     └── json.ts                 # JSON / NDJSON utilities
 ```
+
+## Semantic Event Types (17)
+
+| Type | Description |
+|------|-------------|
+| `node_mounted` | DOM node added |
+| `node_unmounted` | DOM node removed |
+| `visibility_changed` | Visibility change |
+| `rect_changed` | Position/size change |
+| `style_changed` | Style property change |
+| `text_changed` | Text content change |
+| `entered_viewport` | Element entered viewport |
+| `scroll_changed` | Scroll position change |
+| `animation_started` | Animation started |
+| `animation_progressed` | Animation in progress |
+| `animation_finished` | Animation finished |
+| `layout_shift_detected` | Layout shift |
+| `longtask_detected` | Long task |
+| `overlay_appeared` | Overlay appeared |
+| `overlap_detected` | Element overlap |
+| `user_action` | User action (click/hover/type/scroll/keydown) |
+| `stable` | Stable state |
+
+## Sampling Configuration
+
+`timeline_start` supports custom sampling rates:
+
+```json
+{
+  "session_id": "sess_xxx",
+  "sampling": {
+    "focus": 50,
+    "animation": 100,
+    "scroll": 80
+  }
+}
+```
+
+| Parameter | Default | Range | Description |
+|-----------|---------|-------|-------------|
+| `focus` | 100ms | 16-5000 | Focus attribute polling interval |
+| `animation` | 200ms | 16-5000 | Animation sampling interval |
+| `scroll` | 100ms | 16-5000 | Scroll throttle interval |
+
+Omit to use defaults.
 
 ## License
 

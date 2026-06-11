@@ -50,7 +50,7 @@ export interface ScrollContainerItem {
 export interface OverlayItem {
   selector: string;
   rect: { x: number; y: number; width: number; height: number };
-  zIndex: string;
+  zIndex: number;
   position: string;
 }
 
@@ -80,11 +80,12 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
     const interactives: Array<{ role: string; name: string | null; selector: string; rect: any; visible: boolean }> = [];
     const panels: Array<{ selector: string; rect: any; visible: boolean }> = [];
     const scrollContainers: Array<{ selector: string; rect: any }> = [];
-    const overlays: Array<{ selector: string; rect: any; zIndex: string; position: string }> = [];
+    const overlays: Array<{ selector: string; rect: any; zIndex: number; position: string }> = [];
     const selectorHints: Array<{ selector: string; role: string | null; name: string | null; stable: boolean }> = [];
 
-    // 提取 landmarks
+    // 提取 landmarks（去重：同一元素不重复计入）
     const landmarkRoles = ['banner', 'navigation', 'main', 'contentinfo', 'complementary', 'search', 'form', 'region'];
+    const landmarkSeen = new Set<Element>();
     for (const role of landmarkRoles) {
       const els = document.querySelectorAll(`[role="${role}"]`);
       // 也检查语义标签
@@ -96,6 +97,8 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
       const all = [...Array.from(els), ...Array.from(tagEls)];
 
       for (const el of all) {
+        if (landmarkSeen.has(el)) continue;
+        landmarkSeen.add(el);
         const testId = el.getAttribute('data-testid');
         const ariaLabel = el.getAttribute('aria-label');
         const selector = testId ? `[data-testid="${testId}"]` : (el.id ? `#${el.id}` : `[role="${role}"]`);
@@ -189,7 +192,7 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
       if (rect.width < 10 || rect.height < 10) continue;
       const testId = el.getAttribute('data-testid');
       const selector = testId ? `[data-testid="${testId}"]` : (el.id ? `#${el.id}` : el.tagName.toLowerCase());
-      overlays.push({ selector, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, zIndex, position });
+      overlays.push({ selector, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, zIndex: z, position });
     }
 
     return { landmarks, interactives, panels, scrollContainers, overlays, selectorHints };

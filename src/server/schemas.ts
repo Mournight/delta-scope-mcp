@@ -39,7 +39,7 @@ export const sessionCreateInputSchema = z.object({
 });
 
 export const sessionAttachInputSchema = z.object({
-  endpointURL: z.string().describe('CDP 端点 URL，如 http://localhost:9222'),
+  endpointURL: z.string().describe('Chrome DevTools Protocol 端点 URL，如 http://localhost:9222。通过 --remote-debugging-port 启动的 Chrome 实例提供'),
 });
 
 export const sessionListInputSchema = z.object({});
@@ -50,7 +50,7 @@ export const sessionCloseInputSchema = z.object({
 
 export const pageOpenInputSchema = z.object({
   session_id: sessionIdSchema,
-  url: z.string().describe('要打开的 URL'),
+  url: z.string().describe('要打开的完整 URL，如 http://localhost:3000 或 https://example.com'),
 });
 
 export const pageReloadInputSchema = z.object({
@@ -65,39 +65,39 @@ export const pageMapInputSchema = z.object({
 
 export const elementSearchInputSchema = z.object({
   session_id: sessionIdSchema,
-  mode: z.enum(['semantic', 'selector', 'text', 'relation']).describe('搜索模式'),
-  query: z.string().describe('搜索查询'),
+  mode: z.enum(['semantic', 'selector', 'text', 'relation']).describe('搜索模式。semantic: 按 ARIA role 搜索，query 格式 "role" 或 "role:name"；selector: 用 CSS 选择器搜索；text: 按可见文本搜索（不区分大小写）；relation: 按 DOM 关系搜索，query 格式 "css_selector:relation"，relation 为 parent/children/siblings/overlay'),
+  query: z.string().describe('搜索查询，格式取决于 mode。semantic: "button" 或 "button:提交"；selector: "[data-testid=\\"btn\\"]"；text: "确定"；relation: "[data-testid=\\"form\\"]:children"'),
 });
 
 export const elementInspectInputSchema = z.object({
   session_id: sessionIdSchema,
-  selector: z.string().describe('CSS 选择器或 data-testid'),
+  selector: z.string().describe('CSS 选择器。从 page_map 返回结果提取，或从目标项目源码中查找 data-testid/id/class 构造'),
 });
 
 // ─── 阶段 4：聚焦 tools ───
 
 const focusTargetSchema = z.union([
-  z.object({ mode: z.literal('semantic'), role: z.string(), name: z.string().optional() }),
-  z.object({ mode: z.literal('selector'), selector: z.string() }),
-  z.object({ mode: z.literal('text'), pattern: z.string() }),
-  z.object({ mode: z.literal('relation'), anchor: z.string(), relation: z.enum(['parent', 'children', 'siblings', 'overlay']) }),
+  z.object({ mode: z.literal('semantic'), role: z.string().describe('ARIA role，如 button/input/link'), name: z.string().optional().describe('可选的 accessible name 过滤') }),
+  z.object({ mode: z.literal('selector'), selector: z.string().describe('CSS 选择器，从 page_map 提取或从目标项目源码查找 data-testid/id 构造') }),
+  z.object({ mode: z.literal('text'), pattern: z.string().describe('可见文本模式，不区分大小写') }),
+  z.object({ mode: z.literal('relation'), anchor: z.string().describe('锚点元素的 CSS 选择器'), relation: z.enum(['parent', 'children', 'siblings', 'overlay']).describe('DOM 关系类型') }),
 ]);
 
 const watchFieldsSchema = z.enum([
   'visibility', 'rect', 'style.display', 'style.visibility', 'style.opacity',
   'style.transform', 'style.zIndex', 'style.overflow', 'scroll', 'animation',
   'layout_shift', 'longtask', 'console_error',
-]).array();
+]).array().describe('要追踪的字段列表。不传则默认追踪 visibility/rect/style.opacity/style.transform');
 
 export const focusSetInputSchema = z.object({
   session_id: sessionIdSchema,
-  targets: focusTargetSchema.array().min(1),
+  targets: focusTargetSchema.array().min(1).describe('聚焦目标数组，至少 1 个。支持 4 种模式：selector（CSS 选择器）、semantic（ARIA role）、text（可见文本）、relation（DOM 关系）'),
   watch_fields: watchFieldsSchema.optional(),
 });
 
 export const focusAddInputSchema = z.object({
   session_id: sessionIdSchema,
-  targets: focusTargetSchema.array().min(1),
+  targets: focusTargetSchema.array().min(1).describe('要追加的聚焦目标数组，格式同 focus_set'),
 });
 
 export const focusClearInputSchema = z.object({
@@ -112,16 +112,21 @@ export const focusPreviewInputSchema = z.object({
 
 export const timelineStartInputSchema = z.object({
   session_id: sessionIdSchema,
+  sampling: z.object({
+    focus: z.number().int().min(16).max(5000).optional().describe('聚焦属性轮询间隔(ms)，默认 100'),
+    animation: z.number().int().min(16).max(5000).optional().describe('动画采样间隔(ms)，默认 200'),
+    scroll: z.number().int().min(16).max(5000).optional().describe('滚动节流间隔(ms)，默认 100'),
+  }).optional().describe('采样率配置，不传则使用默认值'),
 });
 
 export const pageActionInputSchema = z.object({
   session_id: sessionIdSchema,
-  action: z.enum(['click', 'hover', 'type', 'scroll', 'keydown']),
-  selector: z.string().optional().describe('目标元素选择器'),
-  value: z.string().optional().describe('type 动作的输入值'),
-  scrollX: z.number().optional().describe('scroll 水平偏移'),
-  scrollY: z.number().optional().describe('scroll 垂直偏移'),
-  key: z.string().optional().describe('keydown 动作的按键'),
+  action: z.enum(['click', 'hover', 'type', 'scroll', 'keydown']).describe('动作类型。click: 点击元素（需 selector）；hover: 悬停元素（需 selector）；type: 输入文本（需 selector + value）；scroll: 鼠标滚轮（需 scrollX/scrollY）；keydown: 按键（需 key）'),
+  selector: z.string().optional().describe('目标元素的 CSS 选择器，从 page_map 提取或从目标项目源码查找 data-testid/id 构造。click/hover/type 动作需要此参数'),
+  value: z.string().optional().describe('type 动作要输入的文本内容'),
+  scrollX: z.number().optional().describe('scroll 动作的水平滚动像素值，正数向右'),
+  scrollY: z.number().optional().describe('scroll 动作的垂直滚动像素值，正数向下'),
+  key: z.string().optional().describe('keydown 动作的按键名，如 "Enter"、"Escape"、"Tab"、"ArrowDown"'),
 });
 
 export const timelineStopInputSchema = z.object({

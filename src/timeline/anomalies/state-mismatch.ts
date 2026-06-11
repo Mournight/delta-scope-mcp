@@ -40,26 +40,39 @@ export function detectStateRenderMismatch(events: SemanticEvent[]): Anomaly[] {
       }
     }
 
-    // 检测：click 后无任何变化
-    const anyChangeAfter = events.find(
+    // 检测：click 后无任何变化（先检查同元素，再检查全局关联变化）
+    const sameElementChange = events.find(
       e => e.selector === selector && e.timestamp > click.timestamp && e.timestamp - click.timestamp < 1000 && e.id !== click.id
     );
 
-    if (!anyChangeAfter) {
-      anomalies.push({
-        type: 'state_render_mismatch',
-        severity: 'medium',
-        confidence: 0.6,
-        title: `点击 ${selector} 后 1s 内无任何渲染变化`,
-        evidenceEventIds: [click.id],
-        details: { selector },
-        likelyReason: '点击事件可能未正确绑定，或状态更新未触发重新渲染',
-        fixHints: [
-          '确认 click 事件监听器是否正确绑定',
-          '检查事件是否被 `preventDefault()` 阻止',
-          '确认状态更新是否触发了 DOM 变化',
-        ],
-      });
+    if (!sameElementChange) {
+      // 同元素无变化，再检查是否有全局关联变化（如弹窗打开、新节点挂载等）
+      const globalChange = events.find(
+        e => e.timestamp > click.timestamp && e.timestamp - click.timestamp < 1000 &&
+          e.id !== click.id && (
+            e.type === 'visibility_changed' ||
+            e.type === 'node_mounted' ||
+            e.type === 'style_changed' ||
+            e.type === 'rect_changed'
+          )
+      );
+
+      if (!globalChange) {
+        anomalies.push({
+          type: 'state_render_mismatch',
+          severity: 'medium',
+          confidence: 0.6,
+          title: `点击 ${selector} 后 1s 内无任何渲染变化`,
+          evidenceEventIds: [click.id],
+          details: { selector },
+          likelyReason: '点击事件可能未正确绑定，或状态更新未触发重新渲染',
+          fixHints: [
+            '确认 click 事件监听器是否正确绑定',
+            '检查事件是否被 `preventDefault()` 阻止',
+            '确认状态更新是否触发了 DOM 变化',
+          ],
+        });
+      }
     }
   }
 
