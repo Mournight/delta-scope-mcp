@@ -113,9 +113,7 @@ export const focusPreviewInputSchema = z.object({
 export const timelineStartInputSchema = z.object({
   session_id: sessionIdSchema,
   sampling: z.object({
-    focus: z.number().int().min(16).max(5000).optional().describe('聚焦属性轮询间隔(ms)，默认 100'),
-    animation: z.number().int().min(16).max(5000).optional().describe('动画采样间隔(ms)，默认 200'),
-    scroll: z.number().int().min(16).max(5000).optional().describe('滚动节流间隔(ms)，默认 100'),
+    fps: z.number().int().min(1).max(60).optional().describe('采样帧率（1-60 连续整数）。高帧率自动启用 rAF 逐帧+批量优化。不传则默认约 5fps。实际表现取决于动画类型：CSS transition 通过动画观察器追踪（~3-6fps），CSS animation 通过焦点观察器追踪（rect/opacity 变化，帧率更高）'),
   }).optional().describe('采样率配置，不传则使用默认值'),
 });
 

@@ -14,9 +14,21 @@ import { generateEventId, generateWindowId } from '../utils/ids.js';
 import { unixTimeMs } from '../utils/time.js';
 
 export interface SamplingConfig {
-  focus?: number;
-  animation?: number;
-  scroll?: number;
+  fps?: number;
+}
+
+/**
+ * 规范化采样配置：fps 转为 ms
+ * fps=60 → 17ms (rAF 逐帧)
+ * fps=30 → 33ms (rAF 逐帧)
+ * fps=10 → 100ms (setInterval)
+ * fps=1  → 1000ms (setInterval)
+ * 不传 → 使用默认值 (focus=100ms, animation=200ms, scroll=100ms)
+ */
+function normalizeSampling(config?: SamplingConfig): { focus: number; animation: number; scroll: number } | undefined {
+  if (!config?.fps) return undefined;
+  const ms = Math.round(1000 / config.fps);
+  return { focus: ms, animation: ms, scroll: ms };
 }
 import { createModuleLogger } from '../utils/logger.js';
 
@@ -36,6 +48,7 @@ interface SessionTimelineState {
   diagnosticsReady: boolean;
   runtimeUrl: string | null;
   samplingConfig?: SamplingConfig;
+  pullIntervalId?: ReturnType<typeof setInterval> | null;
 }
 
 const states = new Map<string, SessionTimelineState>();
@@ -137,6 +150,15 @@ function handleBridgePayload(sessionId: string, payload: string): void {
         timestamp,
         source: 'animation',
         type: 'sample',
+        data: message.data,
+      });
+      break;
+    case 'animation/batch':
+      // 批量模式：一次发送多帧数据
+      appendRawEvent(sessionId, {
+        timestamp,
+        source: 'animation',
+        type: 'batch',
         data: message.data,
       });
       break;
@@ -328,17 +350,40 @@ export class TimelineManager {
     state.keyframes = [];
     state.samplingConfig = sampling;
 
+    const normalizedSampling = normalizeSampling(sampling);
+
     attachDiagnostics(session, state);
     await ensureRuntimeOnPage(session, state);
     await applyFocusTargets(session);
-    await session.page.evaluate(async (cfg: SamplingConfig | undefined) => {
+    await session.page.evaluate(async (cfg: { focus?: number; animation?: number; scroll?: number } | undefined) => {
       await (globalThis as any).__deltaScope?.startRecording?.(cfg);
-    }, sampling).catch((error) => {
+    }, normalizedSampling).catch((error) => {
       throw new Error(`启动页面录制失败: ${error instanceof Error ? error.message : String(error)}`);
     });
 
     await captureAndRememberKeyframe(session, 'start');
     log.info('时间窗开始录制: %s (%s)', window.id, session.id);
+
+    // 启动拉模式循环：定时从浏览器拉取动画缓冲区
+    const pullIntervalMs = 100; // 每 100ms 拉取一次
+    state.pullIntervalId = setInterval(async () => {
+      try {
+        if (!state.window || state.window.status !== 'recording') return;
+        const buffer = await session.page.evaluate(() => {
+          return (globalThis as any).__deltaScope?.pullAnimationBuffer?.() ?? [];
+        }).catch(() => []);
+        if (Array.isArray(buffer) && buffer.length > 0) {
+          for (const sample of buffer) {
+            appendRawEvent(session.id, {
+              source: 'animation',
+              type: 'sample',
+              data: { animations: [sample] },
+            });
+          }
+        }
+      } catch { /* ignore */ }
+    }, pullIntervalMs);
+
     return window;
   }
 
@@ -355,9 +400,9 @@ export class TimelineManager {
 
     await ensureRuntimeOnPage(session, state);
     await applyFocusTargets(session);
-    await session.page.evaluate(async (cfg: SamplingConfig | undefined) => {
+    await session.page.evaluate(async (cfg: { focus?: number; animation?: number; scroll?: number } | undefined) => {
       await (globalThis as any).__deltaScope?.startRecording?.(cfg);
-    }, state.samplingConfig).catch(() => {});
+    }, normalizeSampling(state.samplingConfig)).catch(() => {});
   }
 
   recordAction(sessionId: string, action: string, data: Record<string, unknown>): void {
@@ -397,6 +442,28 @@ export class TimelineManager {
     await session.page.evaluate(() => {
       (globalThis as any).__deltaScope?.stopRecording?.();
     }).catch(() => {});
+
+    // 停止拉模式循环
+    if (state.pullIntervalId) {
+      clearInterval(state.pullIntervalId);
+      state.pullIntervalId = null;
+    }
+
+    // 最后一次拉取剩余数据
+    try {
+      const remaining = await session.page.evaluate(() => {
+        return (globalThis as any).__deltaScope?.pullAnimationBuffer?.() ?? [];
+      }).catch(() => []);
+      if (Array.isArray(remaining) && remaining.length > 0) {
+        for (const sample of remaining) {
+          appendRawEvent(session.id, {
+            source: 'animation',
+            type: 'sample',
+            data: { animations: [sample] },
+          });
+        }
+      }
+    } catch { /* ignore */ }
 
     await captureAndRememberKeyframe(session, 'stop');
     window.endTime = unixTimeMs();

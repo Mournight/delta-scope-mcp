@@ -5,7 +5,7 @@
 import { initBridge, sendToHost } from './bridge.js';
 import { startRrwebRecording, stopRrwebRecording } from './rrweb-recorder.js';
 import { startFocusObserver, stopFocusObserver, addFocusTargets, clearFocusTargets } from './focus-observer.js';
-import { startAnimationSampling, stopAnimationSampling } from './animations.js';
+import { startAnimationSampling, stopAnimationSampling, setAnimationBuffer } from './animations.js';
 import { startPerfObserver, stopPerfObserver } from './perf.js';
 
 interface SamplingConfig {
@@ -45,6 +45,12 @@ function bootstrap(): void {
     },
     addFocusTargets,
     clearFocusTargets,
+    // 拉模式：Node.js 通过 page.evaluate 读取此缓冲区
+    pullAnimationBuffer: () => {
+      const buf = (window as any).__deltaScopeAnimBuffer || [];
+      (window as any).__deltaScopeAnimBuffer = [];
+      return buf;
+    },
   };
 }
 

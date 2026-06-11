@@ -1,11 +1,11 @@
 /**
  * L1 聚焦属性追踪
- * 通过 getComputedStyle() 定时轮询 focus nodes 的样式字段
- * 不使用 MutationObserver（与 rrweb 不重叠）
+ * - intervalMs > 16: setInterval 轮询模式
+ * - intervalMs <= 16: requestAnimationFrame 逐帧模式（真正 60fps）
  */
 import { sendToHost } from './bridge.js';
 
-let intervalId: number | null = null;
+let stopFn: (() => void) | null = null;
 const observedSelectors: Map<string, string[]> = new Map(); // selector -> watchFields
 
 function collectCurrentState(selector: string, fields: string[]): Record<string, string> | null {
@@ -36,6 +36,35 @@ function collectCurrentState(selector: string, fields: string[]): Record<string,
 }
 
 /**
+ * 对比前后状态，只发送变化
+ */
+function diffAndSend(prevState: Map<string, Record<string, string>>): void {
+  for (const [selector, fields] of observedSelectors) {
+    try {
+      const current = collectCurrentState(selector, fields);
+      if (!current) continue;
+
+      const prev = prevState.get(selector);
+      if (prev) {
+        const changes: Record<string, { from: string; to: string }> = {};
+        for (const [key, val] of Object.entries(current)) {
+          if (prev[key] !== val) {
+            changes[key] = { from: prev[key] ?? '', to: val };
+          }
+        }
+        if (Object.keys(changes).length > 0) {
+          sendToHost('focus/change', { selector, changes });
+        }
+      }
+
+      prevState.set(selector, current);
+    } catch {
+      // 元素可能已卸载
+    }
+  }
+}
+
+/**
  * 添加观察目标
  */
 export function addFocusTargets(selector: string, fields: string[]): void {
@@ -51,12 +80,14 @@ export function clearFocusTargets(): void {
 
 /**
  * 启动轮询
+ * intervalMs <= 16 时使用 requestAnimationFrame 逐帧模式
  */
 export function startFocusObserver(intervalMs: number = 100): void {
-  if (intervalId !== null) return;
+  if (stopFn !== null) return;
 
   const prevState = new Map<string, Record<string, string>>();
 
+  // 初始化当前状态
   for (const [selector, fields] of observedSelectors) {
     const current = collectCurrentState(selector, fields);
     if (current) {
@@ -64,43 +95,42 @@ export function startFocusObserver(intervalMs: number = 100): void {
     }
   }
 
-  intervalId = window.setInterval(() => {
-    for (const [selector, fields] of observedSelectors) {
-      try {
-        const current = collectCurrentState(selector, fields);
-        if (!current) continue;
+  if (intervalMs <= 16) {
+    // ── 逐帧模式：requestAnimationFrame ──
+    let rafId: number;
+    let running = true;
 
-        // 与上次状态比较，只发送变化
-        const prev = prevState.get(selector);
-        if (prev) {
-          const changes: Record<string, { from: string; to: string }> = {};
-          for (const [key, val] of Object.entries(current)) {
-            if (prev[key] !== val) {
-              changes[key] = { from: prev[key] ?? '', to: val };
-            }
-          }
-          if (Object.keys(changes).length > 0) {
-            sendToHost('focus/change', { selector, changes });
-          }
-        }
-
-        prevState.set(selector, current);
-      } catch {
-        // 元素可能已卸载
-      }
+    function tick() {
+      if (!running) return;
+      diffAndSend(prevState);
+      rafId = requestAnimationFrame(tick);
     }
-  }, intervalMs);
 
-  sendToHost('focus/started', { interval: intervalMs });
+    rafId = requestAnimationFrame(tick);
+    stopFn = () => {
+      running = false;
+      cancelAnimationFrame(rafId);
+      stopFn = null;
+      sendToHost('focus/stopped', {});
+    };
+    sendToHost('focus/started', { interval: 'rAF', mode: 'frame' });
+  } else {
+    // ── 轮询模式：setInterval ──
+    const id = window.setInterval(() => diffAndSend(prevState), intervalMs);
+    stopFn = () => {
+      clearInterval(id);
+      stopFn = null;
+      sendToHost('focus/stopped', {});
+    };
+    sendToHost('focus/started', { interval: intervalMs, mode: 'polling' });
+  }
 }
 
 /**
  * 停止轮询
  */
 export function stopFocusObserver(): void {
-  if (intervalId !== null) {
-    clearInterval(intervalId);
-    intervalId = null;
-    sendToHost('focus/stopped', {});
+  if (stopFn !== null) {
+    stopFn();
   }
 }

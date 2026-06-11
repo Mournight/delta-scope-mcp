@@ -166,8 +166,28 @@ export function compileWindow(
 ): { semanticEvents: SemanticEvent[]; compactSummary: string } {
   log.info('编译时间窗 %s: %d 条原始事件', window.id, window.rawEvents.length);
 
+  // 0. 展开批量事件（animation/batch → 多个 animation/sample）
+  const expanded: RawEvent[] = [];
+  for (const raw of window.rawEvents) {
+    if (raw.source === 'animation' && raw.type === 'batch') {
+      const data = raw.data as any;
+      const samples = data?.samples ?? [];
+      // 将批量数据拆分为单个 sample 事件
+      for (const sample of samples) {
+        expanded.push({
+          ...raw,
+          id: generateEventId(),
+          type: 'sample',
+          data: { animations: [sample] },
+        });
+      }
+    } else {
+      expanded.push(raw);
+    }
+  }
+
   // 1. 映射原始事件为语义事件
-  const mapped = window.rawEvents
+  const mapped = expanded
     .map(raw => mapToSemantic(raw))
     .filter((e): e is SemanticEvent => e !== null);
 

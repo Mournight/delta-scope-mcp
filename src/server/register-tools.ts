@@ -307,7 +307,7 @@ export function registerTools(server: McpServer): void {
   // ─── 阶段 8：时间窗 tools（骨架） ───
 
   server.registerTool('timeline_start', {
-    description: '开启新时间窗，开始采集动态数据。sampling 可配置 focus/animation/scroll 采样间隔(ms)',
+    description: '开启新时间窗，开始采集动态数据。sampling.fps 设置采样帧率（1-60）。不传则默认约 5fps。动画追踪有两种机制：动画观察器（animation_progressed，适合 CSS transition）和焦点观察器（rect_changed/style_changed，适合 CSS animation）。',
     inputSchema: s.timelineStartInputSchema,
   }, async ({ session_id, sampling }) => {
     const session = sessionManager.get(session_id);
