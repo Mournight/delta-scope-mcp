@@ -278,26 +278,43 @@ src/
 
 ## サンプリング設定
 
-`timeline_start` はカスタムサンプリングレートをサポート：
+`timeline_start` はカスタムフレームレートをサポート：
 
 ```json
 {
   "session_id": "sess_xxx",
   "sampling": {
-    "focus": 50,
-    "animation": 100,
-    "scroll": 80
+    "fps": 30
   }
 }
 ```
 
 | パラメータ | デフォルト | 範囲 | 説明 |
 |-----------|-----------|------|------|
-| `focus` | 100ms | 16-5000 | フォーカス属性ポーリング間隔 |
-| `animation` | 200ms | 16-5000 | アニメーションサンプリング間隔 |
-| `scroll` | 100ms | 16-5000 | スロットル間隔 |
+| `fps` | ~5fps | 1-60 | サンプリングフレームレート（整数）。高fpsでは rAF 逐フレーム+バッチ最適化が自動有効化 |
 
-省略時はデフォルト値を使用。
+省略時はデフォルト値（約 5fps）を使用。
+
+### アニメーション追跡メカニズム
+
+DeltaScope は 2 つの独立したメカニズムでアニメーションを追跡：
+
+| メカニズム | セマンティックイベント | 用途 | 原理 |
+|-----------|---------------------|------|------|
+| アニメーションオブザーバー | `animation_started` / `animation_progressed` / `animation_finished` | CSS transition、Web Animations API | `document.getAnimations()` で `playState` と `currentTime` をサンプリング |
+| フォーカスオブザーバー | `rect_changed` / `style_changed` | CSS @keyframes アニメーション、JS rAF/setInterval | `getBoundingClientRect()` + `getComputedStyle()` でフォーカス要素をポーリング |
+
+**41種のアニメーションシナリオを検証済み**（9カテゴリ）：
+
+- CSS @keyframes：transform / opacity / size / color / borderRadius / boxShadow / gradient / filter / clipPath
+- CSS transition：transform / opacity / color / size / shadow / borderRadius / multi-property
+- CSS timing：steps() / cubic-bezier / alternate / reverse / multiple / stagger
+- Web Animations API：rotate / translate / scale / opacity / multi-property / composite
+- JS rAF ループ：textContent / style.transform / style.width / style.opacity
+- setInterval：style.width
+- SVG：`<animate>` / `<animateTransform>`
+
+> rrweb はグローバル DOM 増分（ノード追加/削除、テキスト変更、スクロール、ビューポート変更）を第3のデータチャネルとして同時に記録。
 
 ## ライセンス
 

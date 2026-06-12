@@ -281,26 +281,43 @@ src/
 
 ## 采样配置
 
-`timeline_start` 支持自定义采样率：
+`timeline_start` 支持自定义采样帧率：
 
 ```json
 {
   "session_id": "sess_xxx",
   "sampling": {
-    "focus": 50,
-    "animation": 100,
-    "scroll": 80
+    "fps": 30
   }
 }
 ```
 
 | 参数 | 默认值 | 范围 | 说明 |
 |------|--------|------|------|
-| `focus` | 100ms | 16-5000 | 聚焦属性轮询间隔 |
-| `animation` | 200ms | 16-5000 | 动画采样间隔 |
-| `scroll` | 100ms | 16-5000 | 滚动节流间隔 |
+| `fps` | ~5fps | 1-60 | 采样帧率（整数）。高帧率自动启用 rAF 逐帧+批量优化 |
 
-不传则使用默认值。
+不传则使用默认值（约 5fps）。
+
+### 动画追踪机制
+
+DeltaScope 通过两套独立机制追踪动画，互补覆盖：
+
+| 机制 | 语义事件 | 适用场景 | 原理 |
+|------|---------|---------|------|
+| 动画观察器 | `animation_started` / `animation_progressed` / `animation_finished` | CSS transition、Web Animations API | 通过 `document.getAnimations()` 采样动画对象的 `playState` 和 `currentTime` |
+| 焦点观察器 | `rect_changed` / `style_changed` | CSS @keyframes animation、JS rAF/setInterval 动画 | 通过 `getBoundingClientRect()` + `getComputedStyle()` 轮询焦点元素的样式和几何变化 |
+
+**已验证覆盖 41 种动画场景**（9 大类别）：
+
+- CSS @keyframes：transform / opacity / size / color / borderRadius / boxShadow / gradient / filter / clipPath
+- CSS transition：transform / opacity / color / size / shadow / borderRadius / multi-property
+- CSS timing：steps() / cubic-bezier / alternate / reverse / multiple / stagger
+- Web Animations API：rotate / translate / scale / opacity / multi-property / composite
+- JS rAF 循环：textContent / style.transform / style.width / style.opacity
+- setInterval：style.width
+- SVG：`<animate>` / `<animateTransform>`
+
+> rrweb 同步记录全局 DOM 增量（节点增删、文本变化、滚动、视口变化），作为第三条数据通道。
 
 ## License
 

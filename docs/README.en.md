@@ -278,26 +278,43 @@ src/
 
 ## Sampling Configuration
 
-`timeline_start` supports custom sampling rates:
+`timeline_start` supports custom sampling frame rate:
 
 ```json
 {
   "session_id": "sess_xxx",
   "sampling": {
-    "focus": 50,
-    "animation": 100,
-    "scroll": 80
+    "fps": 30
   }
 }
 ```
 
 | Parameter | Default | Range | Description |
 |-----------|---------|-------|-------------|
-| `focus` | 100ms | 16-5000 | Focus attribute polling interval |
-| `animation` | 200ms | 16-5000 | Animation sampling interval |
-| `scroll` | 100ms | 16-5000 | Scroll throttle interval |
+| `fps` | ~5fps | 1-60 | Sampling frame rate (integer). High fps auto-enables rAF per-frame + batch optimization |
 
-Omit to use defaults.
+Omit to use defaults (~5fps).
+
+### Animation Tracking
+
+DeltaScope tracks animations through two independent mechanisms:
+
+| Mechanism | Semantic Events | Use Case | Principle |
+|-----------|----------------|----------|-----------|
+| Animation Observer | `animation_started` / `animation_progressed` / `animation_finished` | CSS transition, Web Animations API | Samples `playState` and `currentTime` via `document.getAnimations()` |
+| Focus Observer | `rect_changed` / `style_changed` | CSS @keyframes animation, JS rAF/setInterval | Polls `getBoundingClientRect()` + `getComputedStyle()` on focused elements |
+
+**Verified coverage of 41 animation scenarios** (9 categories):
+
+- CSS @keyframes: transform / opacity / size / color / borderRadius / boxShadow / gradient / filter / clipPath
+- CSS transition: transform / opacity / color / size / shadow / borderRadius / multi-property
+- CSS timing: steps() / cubic-bezier / alternate / reverse / multiple / stagger
+- Web Animations API: rotate / translate / scale / opacity / multi-property / composite
+- JS rAF loop: textContent / style.transform / style.width / style.opacity
+- setInterval: style.width
+- SVG: `<animate>` / `<animateTransform>`
+
+> rrweb simultaneously records global DOM mutations (node add/remove, text changes, scroll, viewport resize) as a third data channel.
 
 ## License
 
