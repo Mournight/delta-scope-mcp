@@ -4,7 +4,7 @@
 
 **中文** · [日本語](docs/README.ja.md) · [English](docs/README.en.md)
 
-面向文本模型的前端动态调试 MCP — 让不支持图像输入的模型也能理解前端动态行为。
+面向文本模型的前端动态调试 MCP — 让纯文本模型拥有解析前端动画的能力。
 
 ## 核心理念
 
@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-**用户**：直接在 MCP 客户端配置 `"command": "npx", "args": ["-y", "delta-scope"]` 即可，详见下方 [MCP 客户端配置](#mcp-客户端配置)。
+**用户**：直接在 MCP 客户端配置 `"command": "npx", "args": ["-y", "delta-scope@latest"]` 即可，详见下方 [MCP 客户端配置](#mcp-客户端配置)。
 
 
 ## MCP 客户端配置
@@ -28,7 +28,7 @@ DeltaScope 是 stdio 传输的 MCP 服务器。**无需手动安装**，`npx` �
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -40,7 +40,7 @@ DeltaScope 是 stdio 传输的 MCP 服务器。**无需手动安装**，`npx` �
 
 ```bash
 # 命令行添加（推荐）
-claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-scope
+claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-scope@latest
 ```
 
 或项目级 `.mcp.json`：
@@ -50,7 +50,7 @@ claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-sco
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -68,7 +68,7 @@ claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-sco
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -83,7 +83,7 @@ claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-sco
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -98,7 +98,7 @@ claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-sco
   "mcp.servers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }

@@ -14,7 +14,7 @@
 
 ## クイックスタート
 
-**ユーザー**: MCP クライアントに `"command": "npx", "args": ["-y", "delta-scope"]` を設定するだけです。詳細は下記 [MCP クライアント設定](#mcp-クライアント設定) をご覧ください。
+**ユーザー**: MCP クライアントに `"command": "npx", "args": ["-y", "delta-scope@latest"]` を設定するだけです。詳細は下記 [MCP クライアント設定](#mcp-クライアント設定) をご覧ください。
 
 **開発者**（コントリビュート）：
 
@@ -44,7 +44,7 @@ DeltaScope は stdio トランスポートの MCP サーバーです。**手動�
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -66,7 +66,7 @@ claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-sco
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -84,7 +84,7 @@ claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-sco
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -99,7 +99,7 @@ claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-sco
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -114,7 +114,7 @@ claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-sco
   "mcp.servers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }

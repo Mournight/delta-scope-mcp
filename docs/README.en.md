@@ -14,7 +14,7 @@ A frontend dynamic debugging MCP for text-based models â€” enabling models witho
 
 ## Quick Start
 
-**Users**: Simply configure `"command": "npx", "args": ["-y", "delta-scope"]` in your MCP client. See [MCP Client Configuration](#mcp-client-configuration) below.
+**Users**: Simply configure `"command": "npx", "args": ["-y", "delta-scope@latest"]` in your MCP client. See [MCP Client Configuration](#mcp-client-configuration) below.
 
 **Developers** (contributing):
 
@@ -44,7 +44,7 @@ DeltaScope is a stdio-transport MCP server. **No manual installation needed** â€
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -66,7 +66,7 @@ Or project-level `.mcp.json`:
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -84,7 +84,7 @@ Edit `claude_desktop_config.json`:
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -99,7 +99,7 @@ Project root `.cursor/mcp.json`:
   "mcpServers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
@@ -114,7 +114,7 @@ Project root `.cursor/mcp.json`:
   "mcp.servers": {
     "delta-scope": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["-y", "delta-scope@latest"]
     }
   }
 }
