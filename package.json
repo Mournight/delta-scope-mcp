@@ -23,11 +23,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Mournight/delta-scope-mcp.git"
+    "url": "git+https://github.com/1deaaa/delta-scope-mcp.git"
   },
-  "homepage": "https://github.com/Mournight/delta-scope-mcp#readme",
+  "homepage": "https://github.com/1deaaa/delta-scope-mcp#readme",
   "bugs": {
-    "url": "https://github.com/Mournight/delta-scope-mcp/issues"
+    "url": "https://github.com/1deaaa/delta-scope-mcp/issues"
   },
   "scripts": {
     "start": "tsx src/index.ts",

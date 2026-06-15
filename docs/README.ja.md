@@ -19,7 +19,7 @@
 **開発者**（コントリビュート）：
 
 ```bash
-git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
+git clone https://github.com/1deaaa/delta-scope-mcp.git delta-scope && cd delta-scope
 npm install
 npx playwright install chromium
 
@@ -176,7 +176,7 @@ npm install -g delta-scope
 #### 1. クローン＆インストール
 
 ```bash
-git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
+git clone https://github.com/1deaaa/delta-scope-mcp.git delta-scope && cd delta-scope
 npm install
 npx playwright install chromium
 ```
@@ -415,4 +415,4 @@ DeltaScope は 2 つの独立したメカニズムでアニメーションを追
 
 ## ライセンス
 
-[MIT](https://opensource.org/licenses/MIT) © 2025 Mournight
+[MIT](https://opensource.org/licenses/MIT) © 2025 1deaaa

@@ -162,7 +162,7 @@ npm install -g delta-scope
 #### 1. 克隆并安装
 
 ```bash
-git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
+git clone https://github.com/1deaaa/delta-scope-mcp.git delta-scope && cd delta-scope
 npm install
 npx playwright install chromium
 ```
@@ -401,4 +401,4 @@ DeltaScope 通过两套独立机制追踪动画，互补覆盖：
 
 ## License
 
-[MIT](https://opensource.org/licenses/MIT) © 2025 Mournight
+[MIT](https://opensource.org/licenses/MIT) © 2025 1deaaa

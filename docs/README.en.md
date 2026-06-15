@@ -19,7 +19,7 @@ A frontend dynamic debugging MCP for text-based models — enabling models witho
 **Developers** (contributing):
 
 ```bash
-git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
+git clone https://github.com/1deaaa/delta-scope-mcp.git delta-scope && cd delta-scope
 npm install
 npx playwright install chromium
 
@@ -176,7 +176,7 @@ Clone the source, point your MCP client at local code, changes take effect immed
 #### 1. Clone & Install
 
 ```bash
-git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
+git clone https://github.com/1deaaa/delta-scope-mcp.git delta-scope && cd delta-scope
 npm install
 npx playwright install chromium
 ```
@@ -415,4 +415,4 @@ DeltaScope tracks animations through two independent mechanisms:
 
 ## License
 
-[MIT](https://opensource.org/licenses/MIT) © 2025 Mournight
+[MIT](https://opensource.org/licenses/MIT) © 2025 1deaaa
