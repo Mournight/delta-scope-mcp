@@ -21,88 +21,114 @@
 
 DeltaScope 是 stdio 传输的 MCP 服务器。**无需手动安装**，`npx` 会自动处理一切。
 
-### 一行配置（所有客户端通用）
-
-```json
-{
-  "mcpServers": {
-    "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
-    }
-  }
-}
-```
-
 > `npx -y` 会自动下载 delta-scope 及其依赖（含 Playwright + Chromium），**首次启动约需 30s 下载浏览器，之后秒启**。
 
-### Claude Code
+---
+
+### A. 标准 `mcpServers` JSON 格式（大多数客户端）
+
+以下客户端均使用相同的 JSON 结构，仅配置文件路径不同：
+
+```json
+{
+  "mcpServers": {
+    "delta-scope": {
+      "command": "npx",
+      "args": ["-y", "delta-scope@latest"]
+    }
+  }
+}
+```
+
+| 客户端 | 配置文件路径 | 备注 |
+|--------|-------------|------|
+| **Claude Desktop** | macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`<br>Windows: `%APPDATA%\Claude\claude_desktop_config.json` | 重启生效 |
+| **Claude Code** | 项目级 `.mcp.json` 或 `~/.claude.json` | 也可 CLI：`claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-scope@latest` |
+| **Cursor** | 项目根目录 `.cursor/mcp.json` | MCP 面板查看绿色状态 |
+| **Windsurf** | macOS/Linux: `~/.codeium/windsurf/mcp_config.json`<br>Windows: `%APPDATA%\Codeium\Windsurf\mcp_config.json` | Settings → Cascade → MCP Servers |
+| **Antigravity** | `~/.gemini/antigravity/mcp_config.json` | 通过 MCP Store 面板管理 |
+| **Roo Code / ZooCode** | 项目级 `.roo/mcp.json`（原 Roo Code 已更名 ZooCode） | 全局配置亦可 |
+| **Kiro** | 项目级 `.kiro/settings/mcp.json` 或全局 `~/.kiro/settings/mcp.json` | 支持 `disabled` / `autoApprove` 字段 |
+| **KimiCode** | `~/.kimi/mcp.json` 或项目级 `.kimi/mcp.json` | 也可 CLI：`kimi mcp add` |
+| **OpenClaw** | `~/.openclaw/openclaw.json` 中 `mcpServers` 字段 | 也可 CLI：`openclaw mcp add` |
+| **Trae** | Settings → MCP 面板添加，支持粘贴标准 JSON | 偏好使用 npx / uvx |
+| **ZCode** (Z.AI) | Settings → MCP 面板添加 | 标准 `mcpServers` JSON |
+
+---
+
+### B. VS Code (Copilot / Continue / GitHub Copilot)
+
+VS Code 使用嵌套的 `mcp` → `servers` 结构（**不是** `"mcp.servers"` 扁平键）：
+
+`settings.json` 或 `.vscode/mcp.json`：
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "delta-scope": {
+        "command": "npx",
+        "args": ["-y", "delta-scope@latest"]
+      }
+    }
+  }
+}
+```
+
+也可通过 CLI 添加：
 
 ```bash
-# 命令行添加（推荐）
-claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-scope@latest
+code --add-mcp '{"name":"delta-scope","command":"npx","args":["-y","delta-scope@latest"]}'
 ```
 
-或项目级 `.mcp.json`：
+---
+
+### C. OpenCode / KiloCode
+
+OpenCode 和 KiloCode 使用 `mcp` 键（非 `mcpServers`），配置在 `opencode.json`（OpenCode）或 `kilo.jsonc`（KiloCode）中：
 
 ```json
 {
-  "mcpServers": {
+  "mcp": {
     "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
+      "type": "local",
+      "command": ["npx", "-y", "delta-scope@latest"]
     }
   }
 }
 ```
 
-### Claude Desktop
+| 客户端 | 配置文件路径 |
+|--------|-------------|
+| **OpenCode** | 项目级 `opencode.json` 或全局 `~/.config/opencode/opencode.json` |
+| **KiloCode** | 项目级 `kilo.jsonc` / `.kilo/kilo.jsonc` 或全局 `~/.config/kilo/kilo.jsonc` |
 
-编辑 `claude_desktop_config.json`：
+---
 
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+### D. Codex (OpenAI)
 
-```json
-{
-  "mcpServers": {
-    "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
-    }
-  }
-}
+Codex 使用 **TOML** 格式，配置在 `~/.codex/config.toml`（全局）或 `.codex/config.toml`（项目级）：
+
+```toml
+[mcp_servers.delta-scope]
+command = "npx"
+args = ["-y", "delta-scope@latest"]
 ```
 
-### Cursor
+---
 
-项目根目录 `.cursor/mcp.json`：
+### E. HermesAgent (Nous Research)
 
-```json
-{
-  "mcpServers": {
-    "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
-    }
-  }
-}
+HermesAgent 使用 **YAML** 格式，配置在 `~/.hermes/config.yaml`：
+
+```yaml
+mcp_servers:
+  delta-scope:
+    command: "npx"
+    args: ["-y", "delta-scope@latest"]
 ```
 
-### VS Code (Copilot / Continue)
-
-`settings.json`：
-
-```json
-{
-  "mcp.servers": {
-    "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
-    }
-  }
-}
-```
+---
 
 ### 全局安装（可选，启动更快）
 
@@ -116,26 +142,80 @@ npm install -g delta-scope
 
 ### 验证连接
 
-- **Claude Code**: 输入 `/mcp` 查看已连接的服务器
-- **Claude Desktop**: 重启后查看 Settings → Developer → MCP
-- **Cursor**: 查看 MCP 面板是否显示绿色连接状态
+| 客户端 | 验证方式 |
+|--------|---------|
+| Claude Code | 输入 `/mcp` 查看已连接的服务器 |
+| Claude Desktop | 重启后查看 Settings → Developer → MCP |
+| Cursor | 查看 MCP 面板是否显示绿色连接状态 |
+| Windsurf | Settings → Cascade → MCP Servers |
+| Kiro | 命令面板搜索 "MCP" |
+| KimiCode | 运行 `kimi mcp list` 或会话中输入 `/mcp` |
+| OpenCode / KiloCode | Settings → MCP 查看服务器列表 |
+| Codex | 右键齿轮图标打开 config.toml |
 
-**开发者**（贡献代码）：
+---
+
+### 开发者：本地源码调试
+
+克隆源码，让 MCP 客户端直连本地代码，改码即生效。
+
+#### 1. 克隆并安装
 
 ```bash
 git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
 npm install
 npx playwright install chromium
-
-# 运行测试
-npm test
-
-# 类型检查
-npm run typecheck
-
-# 启动服务（开发模式）
-npm start
 ```
+
+#### 2. 配置 MCP 客户端指向本地源码
+
+**热重载模式（开发推荐）** — `tsx --watch` 监听源码变化，自动重启进程：
+
+```json
+{
+  "mcpServers": {
+    "delta-scope-dev": {
+      "command": "npx",
+      "args": ["tsx", "--watch", "/absolute/path/to/delta-scope/src/index.ts"]
+    }
+  }
+}
+```
+
+进程重启后客户端会自动或手动重连（Cursor 点面板重启按钮，Claude Code 输入 `/mcp` → restart，VS Code / Kiro 通常自动重连）。
+
+**编译模式** — 更接近生产行为，改码后需手动 `npm run build`：
+
+```bash
+npm run build
+```
+
+```json
+{
+  "mcpServers": {
+    "delta-scope-dev": {
+      "command": "node",
+      "args": ["/absolute/path/to/delta-scope/dist/index.js"]
+    }
+  }
+}
+```
+
+> 将 `/absolute/path/to/delta-scope` 替换为你本地克隆的绝对路径。
+
+#### 3. 调试工作流
+
+```
+窗口 1（delta-scope 源码）:  编辑器打开 src/  ← AI 在此改码
+窗口 2（目标测试项目）:      MCP 已连接 → AI 测试 → 发现问题 → 回窗口 1 修 → 自动生效
+```
+
+```bash
+npm test             # 测试
+npm run typecheck    # 类型检查
+```
+
+---
 
 ## 工作流
 

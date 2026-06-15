@@ -37,88 +37,114 @@ npm start
 
 DeltaScope is a stdio-transport MCP server. **No manual installation needed** — `npx` handles everything.
 
-### One-line Config (All Clients)
-
-```json
-{
-  "mcpServers": {
-    "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
-    }
-  }
-}
-```
-
 > `npx -y` automatically downloads delta-scope and its dependencies (including Playwright + Chromium). **First launch takes ~30s to download the browser; subsequent launches are instant.**
 
-### Claude Code
+---
+
+### A. Standard `mcpServers` JSON Format (Most Clients)
+
+All the following clients use the same JSON structure — only the config file path differs:
+
+```json
+{
+  "mcpServers": {
+    "delta-scope": {
+      "command": "npx",
+      "args": ["-y", "delta-scope@latest"]
+    }
+  }
+}
+```
+
+| Client | Config File Path | Notes |
+|--------|-----------------|-------|
+| **Claude Desktop** | macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`<br>Windows: `%APPDATA%\Claude\claude_desktop_config.json` | Restart to apply |
+| **Claude Code** | Project-level `.mcp.json` or `~/.claude.json` | Or CLI: `claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-scope@latest` |
+| **Cursor** | `.cursor/mcp.json` in project root | Check MCP panel for green status |
+| **Windsurf** | macOS/Linux: `~/.codeium/windsurf/mcp_config.json`<br>Windows: `%APPDATA%\Codeium\Windsurf\mcp_config.json` | Settings → Cascade → MCP Servers |
+| **Antigravity** | `~/.gemini/antigravity/mcp_config.json` | Managed via MCP Store panel |
+| **Roo Code / ZooCode** | `.roo/mcp.json` in project root (Roo Code renamed to ZooCode) | Global config also supported |
+| **Kiro** | `.kiro/settings/mcp.json` (project) or `~/.kiro/settings/mcp.json` (global) | Supports `disabled` / `autoApprove` fields |
+| **KimiCode** | `~/.kimi/mcp.json` or `.kimi/mcp.json` (project) | Or CLI: `kimi mcp add` |
+| **OpenClaw** | `~/.openclaw/openclaw.json` under `mcpServers` key | Or CLI: `openclaw mcp add` |
+| **Trae** | Settings → MCP panel, paste standard JSON | Prefers npx / uvx |
+| **ZCode** (Z.AI) | Settings → MCP panel | Standard `mcpServers` JSON |
+
+---
+
+### B. VS Code (Copilot / Continue / GitHub Copilot)
+
+VS Code uses nested `mcp` → `servers` structure (**not** `"mcp.servers"` flat key):
+
+`settings.json` or `.vscode/mcp.json`:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "delta-scope": {
+        "command": "npx",
+        "args": ["-y", "delta-scope@latest"]
+      }
+    }
+  }
+}
+```
+
+Or via CLI:
 
 ```bash
-# CLI add (recommended)
-claude mcp add --transport stdio --scope project delta-scope -- npx -y delta-scope
+code --add-mcp '{"name":"delta-scope","command":"npx","args":["-y","delta-scope@latest"]}'
 ```
 
-Or project-level `.mcp.json`:
+---
+
+### C. OpenCode / KiloCode
+
+OpenCode and KiloCode use `mcp` key (not `mcpServers`), configured in `opencode.json` (OpenCode) or `kilo.jsonc` (KiloCode):
 
 ```json
 {
-  "mcpServers": {
+  "mcp": {
     "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
+      "type": "local",
+      "command": ["npx", "-y", "delta-scope@latest"]
     }
   }
 }
 ```
 
-### Claude Desktop
+| Client | Config File Path |
+|--------|-----------------|
+| **OpenCode** | `opencode.json` (project) or `~/.config/opencode/opencode.json` (global) |
+| **KiloCode** | `kilo.jsonc` / `.kilo/kilo.jsonc` (project) or `~/.config/kilo/kilo.jsonc` (global) |
 
-Edit `claude_desktop_config.json`:
+---
 
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+### D. Codex (OpenAI)
 
-```json
-{
-  "mcpServers": {
-    "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
-    }
-  }
-}
+Codex uses **TOML** format, in `~/.codex/config.toml` (global) or `.codex/config.toml` (project):
+
+```toml
+[mcp_servers.delta-scope]
+command = "npx"
+args = ["-y", "delta-scope@latest"]
 ```
 
-### Cursor
+---
 
-Project root `.cursor/mcp.json`:
+### E. HermesAgent (Nous Research)
 
-```json
-{
-  "mcpServers": {
-    "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
-    }
-  }
-}
+HermesAgent uses **YAML** format, in `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  delta-scope:
+    command: "npx"
+    args: ["-y", "delta-scope@latest"]
 ```
 
-### VS Code (Copilot / Continue)
-
-`settings.json`:
-
-```json
-{
-  "mcp.servers": {
-    "delta-scope": {
-      "command": "npx",
-      "args": ["-y", "delta-scope@latest"]
-    }
-  }
-}
-```
+---
 
 ### Global Install (Optional, Faster Startup)
 
@@ -130,9 +156,80 @@ Config simplifies to `"command": "delta-scope"` (no args needed).
 
 ### Verify Connection
 
-- **Claude Code**: Type `/mcp` to see connected servers
-- **Claude Desktop**: After restart, check Settings → Developer → MCP
-- **Cursor**: Check MCP panel for green connection status
+| Client | Verification |
+|--------|-------------|
+| Claude Code | Type `/mcp` to see connected servers |
+| Claude Desktop | After restart, check Settings → Developer → MCP |
+| Cursor | Check MCP panel for green connection status |
+| Windsurf | Settings → Cascade → MCP Servers |
+| Kiro | Command palette: search "MCP" |
+| KimiCode | Run `kimi mcp list` or type `/mcp` in session |
+| OpenCode / KiloCode | Settings → MCP server list |
+| Codex | Right-click gear icon to open config.toml |
+
+---
+
+### Developer: Local Source Debugging
+
+Clone the source, point your MCP client at local code, changes take effect immediately.
+
+#### 1. Clone & Install
+
+```bash
+git clone https://github.com/Mournight/delta-scope-mcp.git delta-scope && cd delta-scope
+npm install
+npx playwright install chromium
+```
+
+#### 2. Configure MCP Client
+
+**Hot reload (recommended for dev)** — `tsx --watch` auto-restarts on source changes:
+
+```json
+{
+  "mcpServers": {
+    "delta-scope-dev": {
+      "command": "npx",
+      "args": ["tsx", "--watch", "/absolute/path/to/delta-scope/src/index.ts"]
+    }
+  }
+}
+```
+
+After restart, the client reconnects automatically or manually (Cursor: click restart button, Claude Code: `/mcp` → restart, VS Code / Kiro: usually auto).
+
+**Build mode** — closer to production, requires manual `npm run build` after changes:
+
+```bash
+npm run build
+```
+
+```json
+{
+  "mcpServers": {
+    "delta-scope-dev": {
+      "command": "node",
+      "args": ["/absolute/path/to/delta-scope/dist/index.js"]
+    }
+  }
+}
+```
+
+> Replace `/absolute/path/to/delta-scope` with your local clone path.
+
+#### 3. Debug Workflow
+
+```
+Window 1 (delta-scope source):  Editor opens src/  ← AI edits code here
+Window 2 (target test project): MCP connected → AI tests → finds issue → fix in window 1 → auto-applied
+```
+
+```bash
+npm test             # Run tests
+npm run typecheck    # Type check
+```
+
+---
 
 ## Workflow
 
