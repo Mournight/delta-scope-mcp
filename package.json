@@ -5,7 +5,7 @@
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "delta-scope": "./bin/delta-scope.js"
+    "delta-scope": "bin/delta-scope.js"
   },
   "files": [
     "bin/",
