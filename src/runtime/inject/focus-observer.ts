@@ -7,6 +7,7 @@ import { sendToHost } from './bridge.js';
 
 let stopFn: (() => void) | null = null;
 const observedSelectors: Map<string, string[]> = new Map(); // selector -> watchFields
+const FRAME_INTERVAL_MS = 1000 / 60;
 
 function collectCurrentState(selector: string, fields: string[]): Record<string, string> | null {
   try {
@@ -26,6 +27,17 @@ function collectCurrentState(selector: string, fields: string[]): Record<string,
         current[field] = JSON.stringify({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
       } else if (field === 'scroll') {
         current[field] = JSON.stringify({ top: el.scrollTop, left: el.scrollLeft });
+      } else if (field === 'animation') {
+        const animations = document.getAnimations
+          ? document.getAnimations()
+            .filter(animation => (animation.effect as any)?.target === el)
+            .map(animation => ({
+              name: (animation as any).animationName ?? animation.id ?? 'unknown',
+              state: animation.playState,
+              currentTime: typeof animation.currentTime === 'number' ? animation.currentTime : 0,
+            }))
+          : [];
+        current[field] = JSON.stringify(animations);
       }
     }
 
@@ -80,7 +92,7 @@ export function clearFocusTargets(): void {
 
 /**
  * 启动轮询
- * intervalMs <= 16 时使用 requestAnimationFrame 逐帧模式
+ * intervalMs 接近 60fps 帧间隔时使用 requestAnimationFrame 逐帧模式
  */
 export function startFocusObserver(intervalMs: number = 100): void {
   if (stopFn !== null) return;
@@ -95,7 +107,7 @@ export function startFocusObserver(intervalMs: number = 100): void {
     }
   }
 
-  if (intervalMs <= 16) {
+  if (intervalMs <= FRAME_INTERVAL_MS + 0.01) {
     // ── 逐帧模式：requestAnimationFrame ──
     let rafId: number;
     let running = true;

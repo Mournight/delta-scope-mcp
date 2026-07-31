@@ -8,12 +8,16 @@ import type { Readable } from 'node:stream';
 
 /** 安全 JSON.stringify，处理循环引用和 BigInt */
 export function safeStringify(value: unknown, indent?: number): string {
-  const seen = new WeakSet();
-  return JSON.stringify(value, (_key, val) => {
+  // 只记录当前递归路径，避免把不同字段共享的对象误判为循环引用。
+  const ancestors: object[] = [];
+  return JSON.stringify(value, function replacer(this: object, _key, val) {
     if (typeof val === 'bigint') return Number(val);
     if (typeof val === 'object' && val !== null) {
-      if (seen.has(val)) return '[Circular]';
-      seen.add(val);
+      while (ancestors.length > 0 && ancestors[ancestors.length - 1] !== this) {
+        ancestors.pop();
+      }
+      if (ancestors.includes(val)) return '[Circular]';
+      ancestors.push(val);
     }
     return val;
   }, indent);

@@ -169,20 +169,26 @@ npx playwright install chromium
 
 #### 2. 配置 MCP 客户端指向本地源码
 
-**热重载模式（开发推荐）** — `tsx --watch` 监听源码变化，自动重启进程：
+**开发态无重启热更新（开发推荐）** — 使用源码入口并设置 `DELTA_SCOPE_DEV=1`：
 
 ```json
 {
   "mcpServers": {
     "delta-scope-dev": {
       "command": "npx",
-      "args": ["tsx", "--watch", "/absolute/path/to/delta-scope/src/index.ts"]
+      "args": ["--no-install", "tsx", "/absolute/path/to/delta-scope/src/index.ts"],
+      "env": { "DELTA_SCOPE_DEV": "1" },
+      "cwd": "/absolute/path/to/delta-scope"
     }
   }
 }
 ```
 
-进程重启后客户端会自动或手动重连（Cursor 点面板重启按钮，Claude Code 输入 `/mcp` → restart，VS Code / Kiro 通常自动重连）。
+`cwd` 是 MCP 宿主的进程启动目录字段，不是 MCP 协议字段；不同宿主可能忽略它。为了让相对入口稳定生效，建议使用绝对路径，并让 `cwd` 指向仓库根目录。`--no-install` 会强制使用本地已安装的 `tsx`，避免开发调试时意外下载其他版本。
+
+开发态会在同一 stdio 进程内更新工具注册层的 callback、描述和 schema，并发送 `tools/list_changed`；服务进程不会重启，也不会丢失已有浏览器会话。但 `tools/list_changed` 只是服务端通知，是否立即重新调用 `tools/list`、丢弃宿主缓存的旧 schema，取决于 MCP 宿主。若宿主缓存旧工具定义，服务端无法强制替换它；无人值守调试应使用支持实时刷新工具列表的宿主，或在宿主提供的刷新机制中显式刷新。
+
+开发态热更新范围是 `src/server/register-tools.ts`、`src/server/schemas.ts` 的工具 callback/描述/schema。浏览器端 inject bundle 会在下一次页面挂载或录制初始化时按源码版本重建。`timeline/`、`map/` 等普通业务模块及其有状态实例不承诺在同一进程立即重载；修改这些模块应通过测试进程验证，或在允许时重启 MCP 服务。发布版 `npx -y delta-scope` 不支持源码热更新，升级 npm 版本后由客户端重新启动服务。
 
 **编译模式** — 更接近生产行为，改码后需手动 `npm run build`：
 
@@ -374,9 +380,13 @@ src/
 
 | 参数 | 默认值 | 范围 | 说明 |
 |------|--------|------|------|
-| `fps` | ~5fps | 1-60 | 采样帧率（整数）。高帧率自动启用 rAF 逐帧+批量优化 |
+| `fps` | 动画约 5fps | 1-60 | 目标采样帧率（整数）。60 使用 rAF 尽量逐帧采样，并只记录有可观测变化的样本；1-59 使用定时采样。实际帧数受刷新率、页面可见性、页面负载和动画类型影响 |
 
-不传则使用默认值（约 5fps）。
+不传则使用低开销默认值（动画约 5fps；焦点和滚动观察器使用各自默认间隔）。无限循环 CSS/WAAPI 动画的 delta 会提供当前迭代内的 `progress` 和 `currentIteration`。`timeline_get_delta` 返回压缩后的语义关键点；需要检查逐帧原始样本时调用 `timeline_export_bundle`，读取导出的 `timeline.rawEvents`。整页或 `body` 聚焦会让原始 bundle 快速变大，生产调试应优先聚焦具体动画目标。
+
+### SVG 聚焦范围
+
+对 `<svg>` 根节点调用 `focus_set` 时，默认只展开第一层可见图层；对 SVG 绘图组（如车轮、角色或路径集合）调用时，默认观察组级变换及父/同级关联，不递归把每个 `path`、`circle`、`line` 变成 60fps 属性观察节点。目标组的后代动画仍会进入 `document.getAnimations()` 的动画筛选范围。需要查看单个图元的几何或样式时，直接把该图元作为 selector，或显式使用 `relation=children`，这样可以在细节和采样成本之间做出明确选择。
 
 ### 动画追踪机制
 
@@ -384,18 +394,12 @@ DeltaScope 通过两套独立机制追踪动画，互补覆盖：
 
 | 机制 | 语义事件 | 适用场景 | 原理 |
 |------|---------|---------|------|
-| 动画观察器 | `animation_started` / `animation_progressed` / `animation_finished` | CSS transition、Web Animations API | 通过 `document.getAnimations()` 采样动画对象的 `playState` 和 `currentTime` |
-| 焦点观察器 | `rect_changed` / `style_changed` | CSS @keyframes animation、JS rAF/setInterval 动画 | 通过 `getBoundingClientRect()` + `getComputedStyle()` 轮询焦点元素的样式和几何变化 |
+| 动画观察器 | `animation_started` / `animation_progressed` / `animation_finished` | CSS transition、CSS @keyframes、Web Animations API（浏览器暴露的动画对象） | 通过 `document.getAnimations()` 采样动画对象的 `playState`、`currentTime` 和目标 selector；原始样本进入导出 bundle，delta 层只保留关键点与异常间隔 |
+| 焦点观察器 | `rect_changed` / `style_changed` | JS rAF/setInterval、未被 `document.getAnimations()` 暴露的动画或绘制 | 通过 `getBoundingClientRect()` + `getComputedStyle()` 观察已聚焦元素；需要将目标和字段加入 `focus_set` |
 
-**已验证覆盖 41 种动画场景**（9 大类别）：
+### 生产诊断边界
 
-- CSS @keyframes：transform / opacity / size / color / borderRadius / boxShadow / gradient / filter / clipPath
-- CSS transition：transform / opacity / color / size / shadow / borderRadius / multi-property
-- CSS timing：steps() / cubic-bezier / alternate / reverse / multiple / stagger
-- Web Animations API：rotate / translate / scale / opacity / multi-property / composite
-- JS rAF 循环：textContent / style.transform / style.width / style.opacity
-- setInterval：style.width
-- SVG：`<animate>` / `<animateTransform>`
+DeltaScope 记录浏览器可观测的 DOM、几何、样式、动画、用户操作和性能事件。`timeline_get_delta` 返回压缩后的语义变化，`timeline_get_keyframes` 返回开始、操作和停止等关键帧的文件索引，`timeline_export_bundle` 可导出完整原始样本。遇到视觉异常时，应结合 `element_inspect` 的 `rect`、`styles`、`animations` 与关键帧图像判断；`timeline_get_anomalies` 返回空数组只表示当前窗口没有匹配到已定义的异常，不代表页面视觉一定正确。
 
 > rrweb 同步记录全局 DOM 增量（节点增删、文本变化、滚动、视口变化），作为第三条数据通道。
 

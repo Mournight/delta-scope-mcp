@@ -1,6 +1,6 @@
 {
   "name": "delta-scope",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Enable text-only LLMs to parse and understand frontend animations — MCP server for dynamic UI debugging without vision input",
   "type": "module",
   "main": "dist/index.js",
@@ -9,7 +9,8 @@
   },
   "files": [
     "bin/",
-    "dist/"
+    "dist/",
+    "docs/"
   ],
   "keywords": [
     "mcp",
@@ -30,7 +31,9 @@
     "url": "https://github.com/1deaaa/delta-scope-mcp/issues"
   },
   "scripts": {
-    "start": "tsx src/index.ts",
+    "start": "node bin/delta-scope.js",
+    "start:dev": "node bin/delta-scope.js --dev",
+    "start:prod": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "build:inject": "node esbuild.inject.mjs",
     "build": "tsc && npm run build:inject",
@@ -39,6 +42,10 @@
     "test": "vitest run",
     "test:unit": "vitest run tests/unit/",
     "test:integration": "vitest run tests/integration/",
+    "test:mcp": "tsx tests/smoke/mcp-stdio-smoke.ts",
+    "test:mcp:prod": "tsx tests/smoke/mcp-stdio-smoke.ts --prod",
+    "test:animations": "tsx tests/smoke/animation-matrix.ts",
+    "test:svg-focus": "tsx tests/smoke/svg-focus-pressure.ts",
     "test:watch": "vitest"
   },
   "dependencies": {

@@ -14,6 +14,13 @@ describe('JSON 工具', () => {
     expect(result).toContain('[Circular]');
   });
 
+  it('safeStringify 不应把共享对象误判为循环引用', () => {
+    const shared = { value: 42 };
+    const result = safeStringify({ first: shared, second: shared });
+    expect(result).not.toContain('[Circular]');
+    expect(JSON.parse(result)).toEqual({ first: { value: 42 }, second: { value: 42 } });
+  });
+
   it('safeStringify 应处理 BigInt', () => {
     const obj = { count: BigInt(42) };
     const result = safeStringify(obj);

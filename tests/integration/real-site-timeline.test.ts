@@ -1,17 +1,16 @@
 /**
- * 实站集成测试：对本地 127.0.0.1:5173 前端进行完整的动态时间窗采集验证
- * 覆盖：登录 → 聚焦 → 录制 → 交互 → 停止 → 编译 → 产物输出
+ * 复杂页面集成测试：对仓库内的 agent-platform fixture 进行完整动态时间窗采集验证。
+ * 覆盖：建图 → 聚焦 → 录制 → 多次交互 → 停止 → 编译 → 产物输出。
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { sessionManager } from '../../src/session/session-manager.js';
 import { timelineManager } from '../../src/timeline/manager.js';
 import { focusSet, focusGet } from '../../src/map/focus-engine.js';
 import type { SessionContext } from '../../src/session/context.js';
 
-const SITE_URL = 'http://127.0.0.1:5173';
-const LOGIN_USER = '111';
-const LOGIN_PASS = '111111';
+const FIXTURE_URL = pathToFileURL(resolve(process.cwd(), 'tests', 'fixtures', 'agent-platform', 'index.html')).href;
 
 let session: SessionContext;
 
@@ -24,37 +23,22 @@ afterAll(async () => {
   await sessionManager.close(session.id).catch(() => {});
 });
 
-describe('实站动态采集', () => {
-  it('应完成登录→聚焦→录制→交互→编译全流程', async () => {
-    // ── 1. 打开登录页 ──
-    await session.page.goto(SITE_URL + '/#/login', {
-      waitUntil: 'networkidle',
-      timeout: 15_000,
-    });
+describe('复杂页面动态采集', () => {
+  it('应完成建图→聚焦→录制→交互→编译全流程', async () => {
+    // ── 1. 打开本地复杂 fixture ──
+    await session.page.goto(FIXTURE_URL, { waitUntil: 'domcontentloaded' });
 
-    // 等待 SPA 渲染登录表单
-    await session.page.getByLabel('用户名').waitFor({ state: 'visible', timeout: 10_000 });
-
-    // ── 2. 登录 ──
-    await session.page.getByLabel('用户名').fill(LOGIN_USER);
-    await session.page.getByLabel('密码').fill(LOGIN_PASS);
-    await session.page.getByRole('button', { name: '进入工作台' }).click();
-    await session.page.waitForURL(/#\/project/, { timeout: 10_000 }).catch(() => {});
-    await session.page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
-    await session.page.waitForTimeout(1500);
-
-    const currentUrl = session.page.url();
-    console.log('登录后 URL:', currentUrl);
-
-    // ── 3. 设置聚焦目标（真实 UI 元素） ──
+    // ── 2. 设置聚焦目标（覆盖按钮、弹层、动态面板和动画区域） ──
     const focusConfig = await focusSet(session.id, session.page, [
-      { mode: 'selector', selector: 'button:has-text("保存")' },
-      { mode: 'selector', selector: 'button:has-text("新建项目")' },
-      { mode: 'selector', selector: 'textarea, input[placeholder*="消息"]' },
+      { mode: 'selector', selector: '[data-testid="open-modal-btn"]' },
+      { mode: 'selector', selector: '[data-testid="modal-backdrop"]' },
+      { mode: 'selector', selector: '[data-testid="modal"]' },
+      { mode: 'selector', selector: '[data-testid="dynamic-panel-content"]' },
+      { mode: 'selector', selector: '[data-testid="stream-progress"]' },
     ], ['visibility', 'rect', 'style.opacity', 'style.transform']);
     expect(focusConfig.targets.length).toBeGreaterThan(0);
 
-    // ── 4. 启动时间窗录制 ──
+    // ── 3. 启动时间窗录制 ──
     const window = await timelineManager.start(session);
     expect(window.status).toBe('recording');
     console.log('时间窗启动:', window.id);
@@ -62,34 +46,30 @@ describe('实站动态采集', () => {
     // 等待浏览器侧观察器跑起来
     await session.page.waitForTimeout(600);
 
-    // ── 5. 执行真实交互 ──
+    // ── 4. 执行真实交互 ──
+    await session.page.locator('[data-testid="open-modal-btn"]').click();
+    timelineManager.recordAction(session.id, 'click', { selector: '[data-testid="open-modal-btn"]' });
+    await session.page.waitForTimeout(350);
+    await session.page.locator('[data-testid="modal-confirm"]').click();
+    timelineManager.recordAction(session.id, 'click', { selector: '[data-testid="modal-confirm"]' });
+    await session.page.waitForTimeout(350);
 
-    // 5a. 点击"新建项目"按钮
-    const newProjectBtn = session.page.locator('button:has-text("新建项目")').first();
-    if (await newProjectBtn.isVisible().catch(() => false)) {
-      await newProjectBtn.click().catch(() => {});
-      timelineManager.recordAction(session.id, 'click', { selector: 'button:has-text("新建项目")' });
-      await session.page.waitForTimeout(800);
-      await timelineManager.captureActionKeyframe(session, 'click-new-project');
-    }
+    await session.page.locator('[data-testid="tab-dynamic"]').click();
+    timelineManager.recordAction(session.id, 'click', { selector: '[data-testid="tab-dynamic"]' });
+    await session.page.locator('[data-testid="inject-panel-btn"]').click();
+    timelineManager.recordAction(session.id, 'click', { selector: '[data-testid="inject-panel-btn"]' });
+    await session.page.waitForTimeout(500);
+    await timelineManager.captureActionKeyframe(session, 'inject-dynamic-panel');
 
-    // 5b. 在聊天输入框中输入文本
-    const chatInput = session.page.locator('textarea, input[placeholder*="消息"]').first();
-    if (await chatInput.isVisible().catch(() => false)) {
-      await chatInput.fill('DeltaScope 动态采集测试消息');
-      timelineManager.recordAction(session.id, 'type', { selector: 'textarea', value: 'DeltaScope 动态采集测试消息' });
-      await session.page.waitForTimeout(500);
-      await timelineManager.captureActionKeyframe(session, 'type-chat-input');
-    }
+    await session.page.locator('[data-testid="input-name"]').fill('DeltaScope 动态采集测试');
+    timelineManager.recordAction(session.id, 'type', { selector: '[data-testid="input-name"]', value: 'DeltaScope 动态采集测试' });
+    await session.page.locator('[data-testid="form-submit"]').click();
+    timelineManager.recordAction(session.id, 'click', { selector: '[data-testid="form-submit"]' });
+    await session.page.waitForTimeout(500);
+    await timelineManager.captureActionKeyframe(session, 'submit-form');
 
-    // 5c. 点击"保存"按钮
-    const saveBtn = session.page.locator('button:has-text("保存")').first();
-    if (await saveBtn.isVisible().catch(() => false)) {
-      await saveBtn.click().catch(() => {});
-      timelineManager.recordAction(session.id, 'click', { selector: 'button:has-text("保存")' });
-      await session.page.waitForTimeout(500);
-      await timelineManager.captureActionKeyframe(session, 'click-save');
-    }
+    await session.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    timelineManager.recordAction(session.id, 'scroll', { scrollY: 9999 });
 
     // 等待观察器采集更多事件
     await session.page.waitForTimeout(1000);

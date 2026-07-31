@@ -1,8 +1,12 @@
 {
   "mcpServers": {
-    "delta-scope": {
+    "delta-scope-dev": {
       "command": "npx",
-      "args": ["-y", "delta-scope"]
+      "args": ["--no-install", "tsx", "src/index.ts"],
+      "cwd": ".",
+      "env": {
+        "DELTA_SCOPE_DEV": "1"
+      }
     }
   }
 }

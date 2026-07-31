@@ -3,22 +3,13 @@
  * 注入到浏览器端运行，通过 bridge 传回事件
  */
 import { sendToHost } from './bridge.js';
+import { buildCssSelector } from './css-selector.js';
 
 let stopFn: (() => void) | null = null;
 
-/** 从 DOM 元素生成稳定的 CSS 选择器 */
-function buildSelector(el: HTMLElement): string {
-  const testId = el.getAttribute('data-testid');
-  if (testId) return `[data-testid="${testId}"]`;
-  if (el.id) return `#${el.id}`;
-  const tag = el.tagName.toLowerCase();
-  const parent = el.parentElement;
-  if (!parent) return tag;
-  const siblings = Array.from(parent.children).filter(c => c.tagName === el.tagName);
-  if (siblings.length === 1) return tag;
-  const idx = siblings.indexOf(el) + 1;
-  return `${tag}:nth-of-type(${idx})`;
-}
+type MirrorLike = {
+  getNode(id: number): Node | null;
+};
 
 /**
  * 启动 rrweb 录制
@@ -34,12 +25,15 @@ export async function startRrwebRecording(scrollThrottleMs: number = 100): Promi
     // rrweb v1 的 record 函数
     const rrweb = await import('rrweb');
     const record = rrweb.record || rrweb.default?.record;
-    const mirror = rrweb.mirror || rrweb.default?.mirror;
 
     if (!record) {
       sendToHost('rrweb/error', { message: 'rrweb record 函数未找到' });
       return;
     }
+
+    // rrweb 1.x 的顶层 mirror 只是兼容代理，调用其方法会在页面控制台持续报弃用警告。
+    // 录制函数自身暴露的 mirror 才是当前录制器使用的真实镜像。
+    const mirror = (record as typeof record & { mirror?: MirrorLike }).mirror ?? null;
 
     stopFn = record({
       sampling: {
@@ -53,8 +47,9 @@ export async function startRrwebRecording(scrollThrottleMs: number = 100): Promi
             try {
               const node = mirror.getNode(nodeId);
               if (node) {
-                if (node instanceof HTMLElement) {
-                  (event.data as any).selector = buildSelector(node);
+                const element = node instanceof Element ? node : node.parentElement;
+                if (element) {
+                  (event.data as any).selector = buildCssSelector(element);
                 } else if (node === document || node === document.documentElement) {
                   (event.data as any).selector = 'html';
                 }
@@ -70,9 +65,10 @@ export async function startRrwebRecording(scrollThrottleMs: number = 100): Promi
           const nodeId = firstNode?.id ?? firstNode?.nodeId;
           if (nodeId != null) {
             try {
-              const node = mirror.getNode(nodeId);
-              if (node instanceof HTMLElement) {
-                d.selector = buildSelector(node);
+            const node = mirror.getNode(nodeId);
+              const element = node instanceof Element ? node : node.parentElement;
+              if (element) {
+                d.selector = buildCssSelector(element);
               }
             } catch { /* ignore */ }
           }

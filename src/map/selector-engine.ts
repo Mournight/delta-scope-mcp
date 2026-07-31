@@ -4,6 +4,7 @@
  */
 import type { Page, Locator } from 'playwright';
 import { createModuleLogger } from '../utils/logger.js';
+import { buildCssSelector } from './css-selector.js';
 
 const log = createModuleLogger('selector-engine');
 
@@ -37,10 +38,10 @@ async function searchSemantic(page: Page, role: string, name?: string): Promise<
       const box = await el.boundingBox().catch(() => null);
       const accessibleName = await el.getAttribute('aria-label').catch(() => null) ??
         await el.innerText().catch(() => '');
-      const testId = await el.getAttribute('data-testid').catch(() => null);
+      const selector = await el.evaluate(buildCssSelector).catch(() => `:scope`);
 
       results.push({
-        selector: testId ? `[data-testid="${testId}"]` : `role=${role}>>nth=${i}`,
+        selector,
         role,
         name: accessibleName || null,
         rect: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null,
@@ -71,8 +72,9 @@ async function searchSelector(page: Page, selector: string): Promise<SearchResul
       const accessibleName = await el.getAttribute('aria-label').catch(() => null);
       const tagName = await el.evaluate(el => el.tagName.toLowerCase()).catch(() => '');
 
+      const stableSelector = await el.evaluate(buildCssSelector).catch(() => selector);
       results.push({
-        selector: count === 1 ? selector : `${selector}>>nth=${i}`,
+        selector: stableSelector,
         role: role ?? tagName,
         name: accessibleName || null,
         rect: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null,
@@ -101,10 +103,10 @@ async function searchText(page: Page, pattern: string): Promise<SearchResult[]> 
       const box = await el.boundingBox().catch(() => null);
       const role = await el.getAttribute('role').catch(() => null);
       const text = await el.innerText().catch(() => '');
-      const testId = await el.getAttribute('data-testid').catch(() => null);
+      const selector = await el.evaluate(buildCssSelector).catch(() => `:scope`);
 
       results.push({
-        selector: testId ? `[data-testid="${testId}"]` : `text=${pattern}>>nth=${i}`,
+        selector,
         role,
         name: text.slice(0, 100) || null,
         rect: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null,
@@ -124,6 +126,50 @@ async function searchRelation(page: Page, anchor: string, relation: string): Pro
   const results: SearchResult[] = [];
   try {
     const jsResult = await page.evaluate(({ anchor, relation }) => {
+      const selectorTools = {
+        escapeString(value: string): string {
+          return value
+            .replace(/\\/g, '\\\\')
+            .replace(/"/g, '\\"')
+            .replace(/\r?\n/g, '\\A ');
+        },
+        isUnique(selector: string): boolean {
+          try {
+            return document.querySelectorAll(selector).length === 1;
+          } catch {
+            return false;
+          }
+        },
+        buildSelector(element: Element): string {
+
+        const testId = element.getAttribute('data-testid');
+        if (testId) {
+          const selector = `[data-testid="${selectorTools.escapeString(testId)}"]`;
+          if (selectorTools.isUnique(selector)) return selector;
+        }
+
+        const id = (element as HTMLElement).id;
+        if (id) {
+          const selector = `#${CSS.escape(id)}`;
+          if (selectorTools.isUnique(selector)) return selector;
+        }
+
+        const parts: string[] = [];
+        let current: Element | null = element;
+        while (current && current.parentElement) {
+          const tag = current.localName || current.tagName.toLowerCase();
+          const siblings = Array.from(current.parentElement.children)
+            .filter(sibling => sibling.localName === current!.localName);
+          const index = Math.max(1, siblings.indexOf(current) + 1);
+          parts.unshift(`${tag}:nth-of-type(${index})`);
+          const candidate = parts.join(' > ');
+          if (selectorTools.isUnique(candidate)) return candidate;
+          current = current.parentElement;
+        }
+        return parts.join(' > ') || element.localName || element.tagName.toLowerCase();
+        },
+      };
+
       const anchorEl = document.querySelector(anchor);
       if (!anchorEl) return [];
 
@@ -159,9 +205,8 @@ async function searchRelation(page: Page, anchor: string, relation: string): Pro
 
       return targets.slice(0, 20).map(el => {
         const rect = el.getBoundingClientRect();
-        const testId = el.getAttribute('data-testid');
         return {
-          selector: testId ? `[data-testid="${testId}"]` : el.tagName.toLowerCase(),
+          selector: selectorTools.buildSelector(el),
           role: el.getAttribute('role'),
           name: el.getAttribute('aria-label') || el.textContent?.slice(0, 100) || null,
           rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
@@ -199,8 +244,8 @@ export async function searchElements(
       return searchText(page, query);
     case 'relation': {
       // query 格式: "anchor:relation"
-      const [anchor, relation] = query.split(':', 2);
-      return searchRelation(page, anchor, relation ?? 'children');
+      const match = query.match(/^(.*):(parent|children|siblings|overlay)$/s);
+      return searchRelation(page, match?.[1] ?? query, match?.[2] ?? 'children');
     }
     default:
       return [];

@@ -51,7 +51,8 @@ export interface TimelineWindow {
   focusId: string | null;
   startTime: number;
   endTime: number | null;
-  status: 'recording' | 'compiling' | 'done';
+  status: 'recording' | 'compiling' | 'done' | 'failed';
+  error?: string;
   baseSnapshotRef: string;
   rawEvents: RawEvent[];
   semanticEvents: SemanticEvent[];

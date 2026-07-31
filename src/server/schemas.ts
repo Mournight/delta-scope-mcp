@@ -65,8 +65,8 @@ export const pageMapInputSchema = z.object({
 
 export const elementSearchInputSchema = z.object({
   session_id: sessionIdSchema,
-  mode: z.enum(['semantic', 'selector', 'text', 'relation']).describe('搜索模式。semantic: 按 ARIA role 搜索，query 格式 "role" 或 "role:name"；selector: 用 CSS 选择器搜索；text: 按可见文本搜索（不区分大小写）；relation: 按 DOM 关系搜索，query 格式 "css_selector:relation"，relation 为 parent/children/siblings/overlay'),
-  query: z.string().describe('搜索查询，格式取决于 mode。semantic: "button" 或 "button:提交"；selector: "[data-testid=\\"btn\\"]"；text: "确定"；relation: "[data-testid=\\"form\\"]:children"'),
+  mode: z.enum(['semantic', 'selector', 'text', 'relation']).describe('搜索模式。semantic 按 ARIA role；selector 按 CSS；text 按可见文本；relation 按 DOM 关系。relation 查询必须以 :parent、:children、:siblings 或 :overlay 结尾，避免 CSS 伪类歧义'),
+  query: z.string().describe('查询格式：semantic 为 "button" 或 "button:提交"；selector 为 CSS 选择器；text 为可见文本；relation 为 "CSS选择器:children" 等关系后缀。返回的 selector 始终是可直接交给 page_action 的 CSS 选择器'),
 });
 
 export const elementInspectInputSchema = z.object({
@@ -86,18 +86,17 @@ const focusTargetSchema = z.union([
 const watchFieldsSchema = z.enum([
   'visibility', 'rect', 'style.display', 'style.visibility', 'style.opacity',
   'style.transform', 'style.zIndex', 'style.overflow', 'scroll', 'animation',
-  'layout_shift', 'longtask', 'console_error',
-]).array().describe('要追踪的字段列表。不传则默认追踪 visibility/rect/style.opacity/style.transform');
+]).array().describe('聚焦元素字段。不传则默认追踪 visibility/rect/style.opacity/style.transform。SVG 绘图组默认按组级节点采样，不会递归枚举所有 path/circle/line。layout_shift、longtask、console_error 属于全局诊断，会在时间窗中自动采集，无需放入此列表');
 
 export const focusSetInputSchema = z.object({
   session_id: sessionIdSchema,
-  targets: focusTargetSchema.array().min(1).describe('聚焦目标数组，至少 1 个。支持 4 种模式：selector（CSS 选择器）、semantic（ARIA role）、text（可见文本）、relation（DOM 关系）'),
+  targets: focusTargetSchema.array().min(1).describe('聚焦目标数组，至少 1 个。支持 4 种模式：selector（CSS 选择器）、semantic（ARIA role）、text（可见文本）、relation（DOM 关系）。SVG 绘图组默认按组级节点聚焦；单个 path/circle/line 请直接传其 selector 或显式使用 relation=children'),
   watch_fields: watchFieldsSchema.optional(),
 });
 
 export const focusAddInputSchema = z.object({
   session_id: sessionIdSchema,
-  targets: focusTargetSchema.array().min(1).describe('要追加的聚焦目标数组，格式同 focus_set'),
+  targets: focusTargetSchema.array().min(1).describe('要追加的聚焦目标数组，格式同 focus_set；SVG 绘图组默认按组级节点聚焦，不递归枚举内部图元'),
 });
 
 export const focusClearInputSchema = z.object({
@@ -113,15 +112,15 @@ export const focusPreviewInputSchema = z.object({
 export const timelineStartInputSchema = z.object({
   session_id: sessionIdSchema,
   sampling: z.object({
-    fps: z.number().int().min(1).max(60).optional().describe('采样帧率（1-60 连续整数）。高帧率自动启用 rAF 逐帧+批量优化。不传则默认约 5fps。实际表现取决于动画类型：CSS transition 通过动画观察器追踪（~3-6fps），CSS animation 通过焦点观察器追踪（rect/opacity 变化，帧率更高）'),
+    fps: z.number().int().min(1).max(60).optional().describe('目标采样帧率（1-60）。60fps 使用 requestAnimationFrame 尽量逐帧采集；低于 60fps 使用定时采样。实际帧数受浏览器刷新率、页面负载和动画是否产生可观测变化影响。不传则使用低开销默认值'),
   }).optional().describe('采样率配置，不传则使用默认值'),
 });
 
 export const pageActionInputSchema = z.object({
   session_id: sessionIdSchema,
-  action: z.enum(['click', 'hover', 'type', 'scroll', 'keydown']).describe('动作类型。click: 点击元素（需 selector）；hover: 悬停元素（需 selector）；type: 输入文本（需 selector + value）；scroll: 鼠标滚轮（需 scrollX/scrollY）；keydown: 按键（需 key）'),
-  selector: z.string().optional().describe('目标元素的 CSS 选择器，从 page_map 提取或从目标项目源码查找 data-testid/id 构造。click/hover/type 动作需要此参数'),
-  value: z.string().optional().describe('type 动作要输入的文本内容'),
+  action: z.enum(['click', 'hover', 'type', 'scroll', 'keydown']).describe('动作类型。click/hover/type 必须提供 selector；type 还必须提供 value（空字符串也有效）；scroll 使用 scrollX/scrollY；keydown 必须提供 key'),
+  selector: z.string().optional().describe('目标元素的 CSS 选择器，只能使用 page_map 或 element_search 返回的 selector，或源码中的 data-testid/id/class 构造。click/hover/type 必须提供'),
+  value: z.string().optional().describe('type 要填入的文本；允许空字符串，用于清空输入框'),
   scrollX: z.number().optional().describe('scroll 动作的水平滚动像素值，正数向右'),
   scrollY: z.number().optional().describe('scroll 动作的垂直滚动像素值，正数向下'),
   key: z.string().optional().describe('keydown 动作的按键名，如 "Enter"、"Escape"、"Tab"、"ArrowDown"'),

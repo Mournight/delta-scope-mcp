@@ -14,6 +14,10 @@ const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'u
 const VERSION = pkg.version as string;
 const NAME = pkg.name as string;
 
+function isDevelopmentMode(): boolean {
+  return process.env.DELTA_SCOPE_DEV === '1';
+}
+
 export function createServer(): McpServer {
   const server = new McpServer(
     {
@@ -24,7 +28,7 @@ export function createServer(): McpServer {
       capabilities: {
         logging: {},
         resources: {},
-        tools: {},
+        tools: { listChanged: isDevelopmentMode() },
       },
       instructions: [
         'DeltaScope — 面向文本模型的前端动态调试 MCP',
@@ -38,6 +42,7 @@ export function createServer(): McpServer {
         '   这些是标准 HTML 属性，React/Vue/Angular/Svelte 等所有框架通用',
         '',
         '优先级：[data-testid="xxx"] > #id > .class > tag',
+        'SVG 聚焦提示：聚焦 <svg> 根节点只展开第一层可见图层；聚焦 SVG 绘图组默认只观察组级变换和关联节点，不递归枚举 path/circle/line。需要单个图元时直接使用它的 selector，或显式使用 relation=children。',
         '',
         '标准工作流：',
         '1. session_create → 创建浏览器会话',
@@ -50,12 +55,27 @@ export function createServer(): McpServer {
         '8. timeline_stop → 停止录制并编译',
         '9. timeline_get_delta → 获取语义增量',
         '10. timeline_get_anomalies → 获取异常列表',
+        '',
+        isDevelopmentMode()
+          ? '开发态：工具源码变化会在当前 MCP 进程内热更新，并通过 tools/list_changed 通知客户端；stdio 连接本身不会重启。'
+          : '发布态：源码不会在运行中的 npm 进程内热更新，升级版本后需由 MCP 客户端重新启动服务。',
       ].join('\n'),
     },
   );
 
   log.info('McpServer 实例创建完成: %s v%s', NAME, VERSION);
   return server;
+}
+
+/**
+ * 在所有高层注册完成后锁定最终的工具列表变更能力。
+ * 旧版 SDK 的工具处理器安装会把 listChanged 无条件设为 true，
+ * 因此必须在连接传输前用公开 API 再明确写入运行模式。
+ */
+export function finalizeServerCapabilities(server: McpServer): void {
+  server.server.registerCapabilities({
+    tools: { listChanged: isDevelopmentMode() },
+  });
 }
 
 export { VERSION, NAME };

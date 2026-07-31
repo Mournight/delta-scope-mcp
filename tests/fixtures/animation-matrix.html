@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeltaScope 动画采样矩阵</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; padding: 24px; background: #111827; color: #e5e7eb; }
+    main { max-width: 900px; margin: 0 auto; }
+    button { padding: 8px 14px; cursor: pointer; }
+    .stage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+    .target { min-height: 92px; padding: 16px; border: 1px solid #475569; border-radius: 8px; background: #1f2937; }
+    .target strong { display: block; margin-bottom: 10px; }
+    #css-keyframes.run { animation: fade-slide 900ms cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes fade-slide {
+      from { opacity: .1; transform: translateX(-80px) rotate(-8deg); }
+      to { opacity: 1; transform: translateX(0) rotate(0); }
+    }
+    #css-transition { opacity: .2; transform: scale(.75); transition: opacity 900ms ease, transform 900ms cubic-bezier(.2,.8,.2,1); }
+    #css-transition.run { opacity: 1; transform: scale(1); }
+    #waapi { transform: translateY(42px) rotate(-12deg); opacity: .2; }
+    #css-infinite { opacity: .35; transform: scale(.9); }
+    #css-infinite.run { animation: infinite-pulse 180ms linear infinite alternate; }
+    @keyframes infinite-pulse {
+      from { opacity: .35; transform: scale(.9) rotate(-4deg); }
+      to { opacity: 1; transform: scale(1.05) rotate(4deg); }
+    }
+    #waapi-infinite { opacity: .35; transform: translateY(20px); }
+    #js-raf { transform: translateX(-70px); width: 80px; }
+    #svg-rect { transform-box: fill-box; transform-origin: center; }
+    .framework-target { opacity: .25; transform: translateY(30px); transition: opacity 700ms ease, transform 700ms ease; }
+    .framework-target.run { opacity: 1; transform: translateY(0); }
+    .framework-target::after { display: block; margin-top: 8px; color: #93c5fd; font-size: 12px; content: attr(data-framework); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>动画采样矩阵</h1>
+    <button type="button" data-testid="run-all">运行全部动画</button>
+    <div class="stage">
+      <div class="target" id="css-keyframes" data-testid="css-keyframes"><strong>CSS keyframes</strong>opacity + transform</div>
+      <div class="target" id="css-transition" data-testid="css-transition"><strong>CSS transition</strong>opacity + scale</div>
+      <div class="target" id="waapi" data-testid="waapi"><strong>WAAPI</strong>rotate + translate</div>
+      <div class="target" id="css-infinite" data-testid="css-infinite"><strong>CSS infinite</strong>progress + iteration</div>
+      <div class="target" id="waapi-infinite" data-testid="waapi-infinite"><strong>WAAPI infinite</strong>progress + iteration</div>
+      <div class="target" id="js-raf" data-testid="js-raf"><strong>JavaScript rAF</strong>transform + width</div>
+      <div class="target framework-target" data-testid="react-motion" data-framework="React DOM/CSS 输出形态"><strong>React 组件形态</strong>className 状态切换</div>
+      <div class="target framework-target" data-testid="vue-motion" data-framework="Vue DOM/CSS 输出形态"><strong>Vue 组件形态</strong>class 状态切换</div>
+      <div class="target framework-target" data-testid="svelte-motion" data-framework="Svelte DOM/CSS 输出形态"><strong>Svelte 组件形态</strong>class 状态切换</div>
+      <svg class="target" data-testid="svg-stage" viewBox="0 0 240 100" aria-label="SVG 动画">
+        <rect id="svg-rect" data-testid="svg-rect" x="20" y="25" width="60" height="50" rx="4" fill="#60a5fa">
+          <animateTransform id="svg-transform" attributeName="transform" type="translate" from="0 0" to="130 0" dur="900ms" begin="indefinite" fill="freeze" />
+        </rect>
+      </svg>
+    </div>
+  </main>
+  <script>
+    const runButton = document.querySelector('[data-testid="run-all"]');
+    const keyframes = document.querySelector('[data-testid="css-keyframes"]');
+    const transition = document.querySelector('[data-testid="css-transition"]');
+    const waapi = document.querySelector('[data-testid="waapi"]');
+    const cssInfinite = document.querySelector('[data-testid="css-infinite"]');
+    const waapiInfinite = document.querySelector('[data-testid="waapi-infinite"]');
+    const jsRaf = document.querySelector('[data-testid="js-raf"]');
+    const frameworkTargets = document.querySelectorAll('.framework-target');
+    const svgTransform = document.querySelector('#svg-transform');
+
+    function runJavaScriptAnimation() {
+      const startedAt = performance.now();
+      function tick(now) {
+        const progress = Math.min((now - startedAt) / 900, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        jsRaf.style.transform = `translateX(${-70 + eased * 70}px)`;
+        jsRaf.style.width = `${80 + eased * 90}px`;
+        if (progress < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    runButton.addEventListener('click', () => {
+      keyframes.classList.remove('run');
+      transition.classList.remove('run');
+      frameworkTargets.forEach(target => target.classList.remove('run'));
+      cssInfinite.classList.remove('run');
+      void keyframes.offsetWidth;
+      keyframes.classList.add('run');
+      transition.classList.add('run');
+      cssInfinite.classList.add('run');
+      frameworkTargets.forEach(target => target.classList.add('run'));
+      waapi.animate(
+        [
+          { transform: 'translateY(42px) rotate(-12deg)', opacity: .2 },
+          { transform: 'translateY(0) rotate(0)', opacity: 1 },
+        ],
+        { id: 'waapi-demo', duration: 900, easing: 'ease-out', fill: 'forwards' },
+      );
+      waapiInfinite.animate(
+        [
+          { transform: 'translateY(20px) rotate(-4deg)', opacity: .35 },
+          { transform: 'translateY(-12px) rotate(4deg)', opacity: 1 },
+        ],
+        { id: 'waapi-infinite-demo', duration: 180, easing: 'linear', iterations: Infinity, direction: 'alternate' },
+      );
+      runJavaScriptAnimation();
+      svgTransform.beginElement();
+    });
+  </script>
+</body>
+</html>

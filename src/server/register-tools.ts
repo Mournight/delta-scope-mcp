@@ -3,6 +3,7 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js';
 import { createModuleLogger } from '../utils/logger.js';
 import { sessionManager } from '../session/session-manager.js';
 import { generatePageMap } from '../map/page-map.js';
@@ -10,9 +11,9 @@ import { searchElements } from '../map/selector-engine.js';
 import { focusSet, focusAdd, focusClear, focusPreview } from '../map/focus-engine.js';
 import { timelineManager } from '../timeline/manager.js';
 import { VERSION, NAME } from './create-server.js';
-import * as s from './schemas.js';
 
 const log = createModuleLogger('register-tools');
+type Schemas = typeof import('./schemas.js');
 
 /** 构建成功返回 */
 function ok(data: unknown, nextHint?: string): CallToolResult {
@@ -45,22 +46,24 @@ function implicitRole(tagName: string): string {
   return map[tagName] ?? tagName;
 }
 
-export function registerTools(server: McpServer): void {
+export async function registerTools(server: McpServer): Promise<void> {
+  // 使用查询参数隔离 ESM 缓存，使开发态 schema 修改能在同一进程生效。
+  const s = await import(`./schemas.js?deltaScopeSchema=${Date.now()}`) as Schemas;
   // ─── 阶段 1：骨架 tools ───
 
   server.registerTool('version', {
-    description: '返回 DeltaScope 版本信息',
+    description: '返回 DeltaScope 的 name、package version 和 SDK 最新支持的 MCP 协议版本。无需 session；用于确认当前实际加载的服务版本。',
     inputSchema: s.versionInputSchema,
   }, async () => {
     return ok({
       name: NAME,
       version: VERSION,
-      protocolVersion: '2025-03-26',
+      protocolVersion: LATEST_PROTOCOL_VERSION,
     }, '调用 status 查看服务状态');
   });
 
   server.registerTool('status', {
-    description: '返回 DeltaScope 服务状态',
+    description: '返回服务是否运行、进程 uptime、活跃浏览器会话数和录制中的时间窗数。无需 session；不能替代 session_list 的详细列表。',
     inputSchema: s.statusInputSchema,
   }, async () => {
     return ok({
@@ -74,7 +77,7 @@ export function registerTools(server: McpServer): void {
   // ─── 阶段 2：会话 tools ───
 
   server.registerTool('session_create', {
-    description: '启动 isolated 模式 Chromium 浏览器会话',
+    description: '启动一个与用户浏览器隔离的 Chromium 会话并返回 session_id。默认无头；必须先调用 page_open 才能访问页面，结束后调用 session_close 释放资源。',
     inputSchema: s.sessionCreateInputSchema,
   }, async ({ headless }) => {
     try {
@@ -89,7 +92,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('session_attach', {
-    description: '附着到已有 Chromium 实例（通过 CDP 端点）',
+    description: '通过 Chrome DevTools Protocol endpointURL 附着已有 Chromium，返回 session_id。endpointURL 必须是已启用远程调试的实例地址；成功后用 page_map/page_open 继续。',
     inputSchema: s.sessionAttachInputSchema,
   }, async ({ endpointURL }) => {
     try {
@@ -104,7 +107,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('session_list', {
-    description: '列出所有活跃会话',
+    description: '列出当前 MCP 进程管理的所有浏览器会话及其 mode/status/createdAt。用于找回已有 session_id；对已关闭或其他 MCP 进程的会话不可见。',
     inputSchema: s.sessionListInputSchema,
   }, async () => {
     const sessions = sessionManager.list();
@@ -112,7 +115,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('session_close', {
-    description: '关闭会话并释放浏览器资源',
+    description: '关闭指定 session_id 的浏览器并释放其录制、聚焦和文件资源。会话不存在时返回 SESSION_NOT_FOUND；不要在仍需查询时间线时调用。',
     inputSchema: s.sessionCloseInputSchema,
   }, async ({ session_id }) => {
     const result = await sessionManager.close(session_id);
@@ -120,11 +123,12 @@ export function registerTools(server: McpServer): void {
       return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
     }
     timelineManager.clearSession(session_id);
+    focusClear(session_id);
     return ok({ closed: session_id });
   });
 
   server.registerTool('page_open', {
-    description: '在指定会话中打开 URL',
+    description: '在已有 session_id 中打开完整 URL，并返回标题和 viewport。打开后用 page_map 获取 CSS selector；录制进行中打开新页面会重新挂载采集器。',
     inputSchema: s.pageOpenInputSchema,
   }, async ({ session_id, url }) => {
     const session = sessionManager.get(session_id);
@@ -143,7 +147,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('page_reload', {
-    description: '重载当前页面',
+    description: '重载当前页面并等待 DOMContentLoaded。录制期间会重新挂载页面采集器；重载不会改变 session_id。',
     inputSchema: s.pageReloadInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -160,7 +164,7 @@ export function registerTools(server: McpServer): void {
   // ─── 阶段 3：建图 tools（骨架，后续阶段填充实现） ───
 
   server.registerTool('page_map', {
-    description: '输出页面结构图谱：区域、交互元素、面板、覆盖层等。返回结果中每个元素都包含 selector 字段（CSS 选择器），可直接传给 page_action/element_inspect/focus_set。如果返回的 selector 不够精确，应读取目标项目源码查找准确的 data-testid 或 id。',
+    description: '输出页面标题、viewport、landmarks、interactives、panels、scrollContainers 和 overlays。所有返回的 selector 都是可直接交给 page_action/element_inspect/focus_set 的 CSS 选择器；优先复用 data-testid 或 id。',
     inputSchema: s.pageMapInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -174,7 +178,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('element_search', {
-    description: '多模式元素搜索。返回结果中的 selector 字段是 CSS 选择器，可直接传给 page_action/element_inspect/focus_set 使用。mode=semantic 按 ARIA role 搜索（query 格式: "role" 或 "role:name"）；mode=selector 用 CSS 选择器搜索；mode=text 按可见文本搜索；mode=relation 按 DOM 关系搜索（query 格式: "selector:relation"，relation=parent/children/siblings/overlay）。',
+    description: '按 semantic/selector/text/relation 搜索页面元素。返回结果中的 selector 始终是 CSS 选择器，可直接传给 page_action、element_inspect 或 focus_set；relation 查询用 CSS 选择器加末尾关系后缀 :parent/:children/:siblings/:overlay。',
     inputSchema: s.elementSearchInputSchema,
   }, async ({ session_id, mode, query }) => {
     const session = sessionManager.get(session_id);
@@ -188,7 +192,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('element_inspect', {
-    description: '获取元素详细状态：rect/visible/styles/role/name/children/animations。selector 是 CSS 选择器，从 page_map 返回结果提取，或从目标项目源码中查找 data-testid/id/class 构造。',
+    description: '检查一个 CSS selector 命中的第一个元素，返回 rect/visible/styles/role/name/children/animations。找不到元素时返回 found=false；selector 应来自 page_map/element_search 或源码中的稳定 CSS 选择器。',
     inputSchema: s.elementInspectInputSchema,
   }, async ({ session_id, selector }) => {
     const session = sessionManager.get(session_id);
@@ -244,7 +248,7 @@ export function registerTools(server: McpServer): void {
   // ─── 阶段 4：聚焦 tools（骨架） ───
 
   server.registerTool('focus_set', {
-    description: '设置聚焦目标（覆盖已有），只追踪焦点元素及关联区域。targets 中 mode=selector 时，selector 从 page_map 提取或从目标项目源码查找 data-testid/id 构造。mode=semantic 通过 ARIA role+name 查找。mode=text 通过可见文本查找。mode=relation 通过父子/sibling 关系查找。',
+    description: '覆盖当前聚焦配置，只追踪目标及其关联节点以控制上下文体积。selector 必须是有效且当前存在的 CSS 选择器；semantic 使用 ARIA role/name，text 使用可见文本，relation 使用 anchor 加 parent/children/siblings/overlay。默认聚焦 SVG 根节点只展开第一层可见图层，聚焦 SVG 绘图组只观察组级变换及父/同级关联，不递归枚举 path/circle/line；要看单个图元请直接把它作为 selector，或显式使用 relation=children。动画观察仍会通过目标包含关系覆盖聚焦目标的后代动画。可选 watch_fields 仅填写元素字段；长任务、CLS、控制台错误会全局自动采集。',
     inputSchema: s.focusSetInputSchema,
   }, async ({ session_id, targets, watch_fields }) => {
     const session = sessionManager.get(session_id);
@@ -263,7 +267,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('focus_add', {
-    description: '追加聚焦目标。selector 格式同 focus_set，从 page_map 或 element_search 获取。',
+    description: '向已有聚焦配置追加目标，并同步加入这些目标的关联节点。必须先调用 focus_set；selector/semantic/text/relation 规则与 focus_set 相同。SVG 绘图组默认只加入组级观察范围，不递归枚举内部 path/circle/line；需要单个图元时请直接追加其 selector 或显式使用 relation=children。',
     inputSchema: s.focusAddInputSchema,
   }, async ({ session_id, targets }) => {
     const session = sessionManager.get(session_id);
@@ -279,7 +283,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('focus_clear', {
-    description: '清除所有聚焦目标',
+    description: '清除当前 session 的所有聚焦目标。之后时间窗仍可录制全局 rrweb、动画和性能事件，但不再采集已清除元素的焦点字段。',
     inputSchema: s.focusClearInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -290,7 +294,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('focus_preview', {
-    description: '预览当前聚焦范围及其关联节点',
+    description: '返回当前聚焦 targets、expandedNodes 和 watch_fields，不启动或停止录制。没有配置时返回空数组。',
     inputSchema: s.focusPreviewInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -307,7 +311,7 @@ export function registerTools(server: McpServer): void {
   // ─── 阶段 8：时间窗 tools（骨架） ───
 
   server.registerTool('timeline_start', {
-    description: '开启新时间窗，开始采集动态数据。sampling.fps 设置采样帧率（1-60）。不传则默认约 5fps。动画追踪有两种机制：动画观察器（animation_progressed，适合 CSS transition）和焦点观察器（rect_changed/style_changed，适合 CSS animation）。',
+    description: '开启一个新的动态时间窗。必须先有有效 session_id；同一 session 不能同时录制两个窗口。建议先用 focus_set 选择具体目标以控制原始数据量。sampling.fps 为 1-60 的目标值，60 使用 requestAnimationFrame 尽量逐帧采集，且只记录有可观测变化的样本；实际帧数受刷新率、页面可见性、页面负载和动画类型影响。不传则使用低开销默认值（动画约 5fps）。',
     inputSchema: s.timelineStartInputSchema,
   }, async ({ session_id, sampling }) => {
     const session = sessionManager.get(session_id);
@@ -321,11 +325,28 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('page_action', {
-    description: '在时间窗内执行用户动作。click/hover/type 需要 selector（CSS 选择器，从 page_map 提取或从目标项目源码查找 data-testid/id）；scroll 需要 scrollX/scrollY；keydown 需要 key。',
+    description: '在录制窗口内执行一个动作并记录 action/keyframe。click/hover/type 必须有 CSS selector；type 必须有 value（空字符串有效）；scroll 至少提供 scrollX 或 scrollY；keydown 必须有 key。成功返回后调用 timeline_stop。',
     inputSchema: s.pageActionInputSchema,
   }, async ({ session_id, action, selector, value, scrollX, scrollY, key }) => {
     const session = sessionManager.get(session_id);
     if (!session) return err('SESSION_NOT_FOUND', `会话 ${session_id} 不存在`);
+
+    if ((action === 'click' || action === 'hover') && !selector) {
+      return err('ACTION_ARGUMENT_INVALID', `${action} 动作必须提供 CSS selector`);
+    }
+    if (action === 'type' && (!selector || value === undefined)) {
+      return err('ACTION_ARGUMENT_INVALID', 'type 动作必须同时提供 CSS selector 和 value（允许空字符串）');
+    }
+    if (action === 'scroll' && scrollX === undefined && scrollY === undefined) {
+      return err('ACTION_ARGUMENT_INVALID', 'scroll 动作至少需要提供 scrollX 或 scrollY');
+    }
+    if (action === 'keydown' && !key) {
+      return err('ACTION_ARGUMENT_INVALID', 'keydown 动作必须提供 key');
+    }
+    if (timelineManager.sample(session_id)?.status !== 'recording') {
+      return err('ACTION_NOT_RECORDING', '当前没有录制中的时间窗，请先调用 timeline_start');
+    }
+
     try {
       switch (action) {
         case 'click':
@@ -339,7 +360,7 @@ export function registerTools(server: McpServer): void {
           }
           break;
         case 'type':
-          if (selector && value) {
+          if (selector && value !== undefined) {
             await session.page.fill(selector, value, { timeout: 5000 });
           }
           break;
@@ -370,7 +391,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('timeline_stop', {
-    description: '停止采集并触发编译',
+    description: '停止当前录制并编译原始事件为语义 delta、异常和关键帧索引。成功后调用 timeline_get_delta、timeline_get_anomalies、timeline_get_keyframes 或 timeline_export_bundle。',
     inputSchema: s.timelineStopInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -384,7 +405,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('timeline_sample', {
-    description: '不停止录制，获取当前中间状态',
+    description: '不停止录制，返回当前时间窗最近的原始事件（最多 50 条）和 recording/compiling/done 状态。用于确认采集是否有数据；完整语义结果须先 timeline_stop。',
     inputSchema: s.timelineSampleInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -397,7 +418,7 @@ export function registerTools(server: McpServer): void {
   // ─── 阶段 9-10：查询 tools（骨架） ───
 
   server.registerTool('timeline_get_delta', {
-    description: '获取编译后的语义增量时间线',
+    description: '读取最近一次已完成时间窗的语义事件时间线和 compactSummary。必须先成功调用 timeline_stop。浏览器可识别的 CSS transition、CSS @keyframes 和 WAAPI 通常生成 animation_started/animation_progressed/animation_finished；无限循环动画的 animation_progressed 会提供当前迭代内 progress 和 currentIteration。JS requestAnimationFrame/setInterval 或未被 document.getAnimations 暴露的绘制通常表现为 style_changed/rect_changed，具体取决于聚焦字段。结果会合并重复变化，只保留动画关键点和异常间隔；完整原始样本请调用 timeline_export_bundle。',
     inputSchema: s.timelineGetDeltaInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -408,7 +429,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('timeline_get_anomalies', {
-    description: '获取异常分析结果',
+    description: '读取最近一次已完成时间窗的 8 类异常分析结果及证据事件 ID。必须先成功调用 timeline_stop；空数组表示本窗口未检测到异常，不代表未采集。',
     inputSchema: s.timelineGetAnomaliesInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -419,7 +440,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('timeline_get_keyframes', {
-    description: '获取关键帧截图索引',
+    description: '返回时间窗 start/动作/stop 等关键帧的文件索引。它不是每个采样帧的截图；压缩后的动画关键点在 timeline_get_delta，完整原始动画样本在 timeline_export_bundle 导出的 timeline.rawEvents。',
     inputSchema: s.timelineGetKeyframesInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);
@@ -428,7 +449,7 @@ export function registerTools(server: McpServer): void {
   });
 
   server.registerTool('timeline_export_bundle', {
-    description: '导出完整 bundle（timeline+anomalies+keyframes）',
+    description: '将已完成时间窗的 timeline、anomalies、keyframes 导出为一个 JSON bundle 文件并返回绝对路径。必须先成功调用 timeline_stop。',
     inputSchema: s.timelineExportBundleInputSchema,
   }, async ({ session_id }) => {
     const session = sessionManager.get(session_id);

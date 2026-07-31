@@ -29,8 +29,8 @@ npm test
 # Type check
 npm run typecheck
 
-# Start service (dev mode)
-npm start
+# Start service (local source development)
+npm run start:dev
 ```
 
 ## MCP Client Configuration
@@ -183,20 +183,26 @@ npx playwright install chromium
 
 #### 2. Configure MCP Client
 
-**Hot reload (recommended for dev)** — `tsx --watch` auto-restarts on source changes:
+**In-process development reload (recommended)** — run the source entry with `DELTA_SCOPE_DEV=1`:
 
 ```json
 {
   "mcpServers": {
     "delta-scope-dev": {
       "command": "npx",
-      "args": ["tsx", "--watch", "/absolute/path/to/delta-scope/src/index.ts"]
+      "args": ["--no-install", "tsx", "/absolute/path/to/delta-scope/src/index.ts"],
+      "env": { "DELTA_SCOPE_DEV": "1" },
+      "cwd": "/absolute/path/to/delta-scope"
     }
   }
 }
 ```
 
-After restart, the client reconnects automatically or manually (Cursor: click restart button, Claude Code: `/mcp` → restart, VS Code / Kiro: usually auto).
+`cwd` is a host process-launch field, not an MCP protocol field, and some hosts may ignore it. Use an absolute source entry path and point `cwd` at the repository root when the host supports it. `--no-install` forces the local `tsx` installation, preventing an unrelated version from being downloaded during development.
+
+The same stdio process updates tool callbacks, descriptions, and schemas and sends `tools/list_changed`; the service process does not restart and existing browser sessions remain available. However, `tools/list_changed` is only a server notification. Whether the host calls `tools/list` again and discards its cached tool schema is host-dependent. If a host keeps an old schema, the server cannot replace that host-side cache; unattended debugging requires a host with live tool-list refresh or an explicit host refresh mechanism.
+
+Development reload covers the tool registration layer in `src/server/register-tools.ts` and `src/server/schemas.ts`. The browser inject bundle is rebuilt when the next page mount or recording initialization detects changed source. Stateful business modules such as `timeline/` and `map/` are not guaranteed to reload in the same process. The published `npx -y delta-scope` command is not a source hot-reload mode; upgrade the npm version and let the client restart the service.
 
 **Build mode** — closer to production, requires manual `npm run build` after changes:
 
@@ -388,9 +394,9 @@ src/
 
 | Parameter | Default | Range | Description |
 |-----------|---------|-------|-------------|
-| `fps` | ~5fps | 1-60 | Sampling frame rate (integer). High fps auto-enables rAF per-frame + batch optimization |
+| `fps` | ~5fps animation | 1-60 | Target sampling rate (integer). 60 uses rAF where possible and records only observable changes; 1-59 uses timed sampling. Actual samples depend on display refresh, page visibility, page load, and animation type |
 
-Omit to use defaults (~5fps).
+Omit to use low-overhead defaults (~5fps for animation; focus and scroll observers use their own defaults). Infinite CSS/WAAPI animations expose `progress` within the current iteration and `currentIteration` in the delta. `timeline_get_delta` returns compressed semantic key points. For raw per-sample data, call `timeline_export_bundle` and inspect `timeline.rawEvents`. Focusing the whole page or `body` can make the raw bundle grow quickly; production debugging should focus specific animation targets.
 
 ### Animation Tracking
 
@@ -398,18 +404,16 @@ DeltaScope tracks animations through two independent mechanisms:
 
 | Mechanism | Semantic Events | Use Case | Principle |
 |-----------|----------------|----------|-----------|
-| Animation Observer | `animation_started` / `animation_progressed` / `animation_finished` | CSS transition, Web Animations API | Samples `playState` and `currentTime` via `document.getAnimations()` |
-| Focus Observer | `rect_changed` / `style_changed` | CSS @keyframes animation, JS rAF/setInterval | Polls `getBoundingClientRect()` + `getComputedStyle()` on focused elements |
+| Animation Observer | `animation_started` / `animation_progressed` / `animation_finished` | CSS transitions, CSS keyframes, and Web Animations API when exposed by the browser | Samples `playState`, `currentTime`, and target selectors via `document.getAnimations()`; raw samples remain in exported bundles while delta keeps key points and abnormal gaps |
+| Focus Observer | `rect_changed` / `style_changed` | JS rAF/setInterval, or animation/painting not exposed by `document.getAnimations()` | Observes `getBoundingClientRect()` + `getComputedStyle()` on focused elements; add the target and fields with `focus_set` |
 
-**Verified coverage of 41 animation scenarios** (9 categories):
+### SVG focus scope
 
-- CSS @keyframes: transform / opacity / size / color / borderRadius / boxShadow / gradient / filter / clipPath
-- CSS transition: transform / opacity / color / size / shadow / borderRadius / multi-property
-- CSS timing: steps() / cubic-bezier / alternate / reverse / multiple / stagger
-- Web Animations API: rotate / translate / scale / opacity / multi-property / composite
-- JS rAF loop: textContent / style.transform / style.width / style.opacity
-- setInterval: style.width
-- SVG: `<animate>` / `<animateTransform>`
+Focusing an `<svg>` root expands only its first visible layer. Focusing an SVG drawing group observes the group transform and its parent/sibling context without recursively turning every `path`, `circle`, or `line` into a 60fps property target. Descendant animations remain eligible for the animation observer through the target containment filter. To inspect one primitive, focus that primitive directly or explicitly use `relation=children`.
+
+### Production diagnostic boundary
+
+DeltaScope records browser-observable DOM, geometry, style, animation, user-action, and performance events. `timeline_get_delta` returns compressed semantic changes; `timeline_get_keyframes` returns file indexes for start, action, and stop keyframes; `timeline_export_bundle` exports the complete raw sample set. For visual defects, compare `element_inspect` values such as `rect`, `styles`, and `animations` with the keyframe images. An empty `timeline_get_anomalies` result only means that no configured anomaly matched the recording window; it does not prove visual correctness.
 
 > rrweb simultaneously records global DOM mutations (node add/remove, text changes, scroll, viewport resize) as a third data channel.
 

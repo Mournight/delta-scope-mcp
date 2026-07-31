@@ -83,6 +83,50 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
     const overlays: Array<{ selector: string; rect: any; zIndex: number; position: string }> = [];
     const selectorHints: Array<{ selector: string; role: string | null; name: string | null; stable: boolean }> = [];
 
+    const selectorTools = {
+      escapeString(value: string): string {
+        return value
+          .replace(/\\/g, '\\\\')
+          .replace(/"/g, '\\"')
+          .replace(/\r?\n/g, '\\A ');
+      },
+      isUnique(selector: string): boolean {
+        try {
+          return document.querySelectorAll(selector).length === 1;
+        } catch {
+          return false;
+        }
+      },
+      buildSelector(element: Element): string {
+
+      const testId = element.getAttribute('data-testid');
+      if (testId) {
+        const selector = `[data-testid="${selectorTools.escapeString(testId)}"]`;
+        if (selectorTools.isUnique(selector)) return selector;
+      }
+
+      const id = (element as HTMLElement).id;
+      if (id) {
+        const selector = `#${CSS.escape(id)}`;
+        if (selectorTools.isUnique(selector)) return selector;
+      }
+
+      const parts: string[] = [];
+      let current: Element | null = element;
+      while (current && current.parentElement) {
+        const tag = current.localName || current.tagName.toLowerCase();
+        const siblings = Array.from(current.parentElement.children)
+          .filter(sibling => sibling.localName === current!.localName);
+        const index = Math.max(1, siblings.indexOf(current) + 1);
+        parts.unshift(`${tag}:nth-of-type(${index})`);
+        const candidate = parts.join(' > ');
+        if (selectorTools.isUnique(candidate)) return candidate;
+        current = current.parentElement;
+      }
+      return parts.join(' > ') || element.localName || element.tagName.toLowerCase();
+      },
+    };
+
     // 提取 landmarks（去重：同一元素不重复计入）
     const landmarkRoles = ['banner', 'navigation', 'main', 'contentinfo', 'complementary', 'search', 'form', 'region'];
     const landmarkSeen = new Set<Element>();
@@ -99,9 +143,8 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
       for (const el of all) {
         if (landmarkSeen.has(el)) continue;
         landmarkSeen.add(el);
-        const testId = el.getAttribute('data-testid');
         const ariaLabel = el.getAttribute('aria-label');
-        const selector = testId ? `[data-testid="${testId}"]` : (el.id ? `#${el.id}` : `[role="${role}"]`);
+        const selector = selectorTools.buildSelector(el);
         landmarks.push({ role, name: ariaLabel, selector });
       }
     }
@@ -128,7 +171,7 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
         const role = el.getAttribute('role') || el.tagName.toLowerCase();
         const name = el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent?.slice(0, 80) || null;
         const testId = el.getAttribute('data-testid');
-        const selector = testId ? `[data-testid="${testId}"]` : (el.id ? `#${el.id}` : sel);
+        const selector = selectorTools.buildSelector(el);
 
         interactives.push({
           role, name, selector,
@@ -139,10 +182,10 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
         // 生成 selector hints
         if (testId || el.id) {
           selectorHints.push({
-            selector: testId ? `[data-testid="${testId}"]` : `#${el.id}`,
+            selector,
             role,
             name,
-            stable: !!testId,
+            stable: !!testId || !!el.id,
           });
         }
       }
@@ -153,8 +196,7 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
     for (const el of panelCandidates) {
       const rect = el.getBoundingClientRect();
       if (rect.width > 50 && rect.height > 50) {
-        const testId = el.getAttribute('data-testid');
-        const selector = testId ? `[data-testid="${testId}"]` : (el.id ? `#${el.id}` : el.tagName.toLowerCase());
+        const selector = selectorTools.buildSelector(el);
         panels.push({
           selector,
           rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
@@ -170,8 +212,7 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
       const overflow = style.overflow + style.overflowY;
       if ((overflow.includes('auto') || overflow.includes('scroll')) && el.scrollHeight > el.clientHeight + 10) {
         const rect = el.getBoundingClientRect();
-        const testId = el.getAttribute('data-testid');
-        const selector = testId ? `[data-testid="${testId}"]` : (el.id ? `#${el.id}` : el.tagName.toLowerCase());
+        const selector = selectorTools.buildSelector(el);
         scrollContainers.push({
           selector,
           rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
@@ -190,8 +231,7 @@ export async function generatePageMap(page: Page): Promise<PageMapResult> {
       if (z < 10) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width < 10 || rect.height < 10) continue;
-      const testId = el.getAttribute('data-testid');
-      const selector = testId ? `[data-testid="${testId}"]` : (el.id ? `#${el.id}` : el.tagName.toLowerCase());
+      const selector = selectorTools.buildSelector(el);
       overlays.push({ selector, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, zIndex: z, position });
     }
 

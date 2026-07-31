@@ -5,7 +5,7 @@
 import { initBridge, sendToHost } from './bridge.js';
 import { startRrwebRecording, stopRrwebRecording } from './rrweb-recorder.js';
 import { startFocusObserver, stopFocusObserver, addFocusTargets, clearFocusTargets } from './focus-observer.js';
-import { startAnimationSampling, stopAnimationSampling, setAnimationBuffer } from './animations.js';
+import { startAnimationSampling, stopAnimationSampling, setFocusedSelectors } from './animations.js';
 import { startPerfObserver, stopPerfObserver } from './perf.js';
 
 interface SamplingConfig {
@@ -20,6 +20,8 @@ const DEFAULT_SAMPLING: Required<SamplingConfig> = {
   scroll: 100,
 };
 
+let recording = false;
+
 /**
  * 初始化 DeltaScope 注入脚本
  */
@@ -31,10 +33,17 @@ function bootstrap(): void {
   (window as any).__deltaScope = {
     startRecording: async (config?: SamplingConfig) => {
       const sampling = { ...DEFAULT_SAMPLING, ...config };
+      if (recording) {
+        stopRrwebRecording();
+        stopFocusObserver();
+        stopAnimationSampling();
+        stopPerfObserver();
+      }
       await startRrwebRecording(sampling.scroll);
       startFocusObserver(sampling.focus);
       startAnimationSampling(sampling.animation);
       startPerfObserver();
+      recording = true;
       sendToHost('recording/started', { sampling });
     },
     stopRecording: () => {
@@ -42,9 +51,12 @@ function bootstrap(): void {
       stopFocusObserver();
       stopAnimationSampling();
       stopPerfObserver();
+      recording = false;
     },
+    isRecording: () => recording,
     addFocusTargets,
     clearFocusTargets,
+    setFocusedSelectors,
     // 拉模式：Node.js 通过 page.evaluate 读取此缓冲区
     pullAnimationBuffer: () => {
       const buf = (window as any).__deltaScopeAnimBuffer || [];

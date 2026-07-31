@@ -3,8 +3,8 @@
  * 创建 server + 连接 stdio transport + graceful shutdown
  */
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { createServer } from './server/create-server.js';
-import { registerTools } from './server/register-tools.js';
+import { createServer, finalizeServerCapabilities } from './server/create-server.js';
+import { registerToolsWithHotReload } from './server/hot-reload.js';
 import { registerResources } from './server/register-resources.js';
 import { sessionManager } from './session/session-manager.js';
 import { createModuleLogger } from './utils/logger.js';
@@ -13,8 +13,9 @@ const log = createModuleLogger('index');
 
 async function main(): Promise<void> {
   const server = createServer();
-  registerTools(server);
+  const toolHotReload = await registerToolsWithHotReload(server);
   registerResources(server);
+  finalizeServerCapabilities(server);
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
@@ -22,7 +23,11 @@ async function main(): Promise<void> {
   log.info('DeltaScope MCP 服务已启动 (stdio)');
 
   // graceful shutdown：当 transport 断开时，关闭所有浏览器实例
+  let cleaningUp = false;
   const cleanup = async () => {
+    if (cleaningUp) return;
+    cleaningUp = true;
+    toolHotReload.close();
     log.info('开始 graceful shutdown...');
     await sessionManager.closeAll();
     log.info('Graceful shutdown 完成');

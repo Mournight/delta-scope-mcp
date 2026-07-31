@@ -13,7 +13,7 @@ const log = createModuleLogger('compiler');
 /**
  * 将原始事件映射为语义事件
  */
-function mapToSemantic(raw: RawEvent): SemanticEvent | null {
+function mapToSemantic(raw: RawEvent): SemanticEvent | SemanticEvent[] | null {
   const base = {
     id: raw.id || generateEventId(),
     timestamp: raw.timestamp,
@@ -36,7 +36,7 @@ function mapToSemantic(raw: RawEvent): SemanticEvent | null {
   }
 }
 
-function mapRrwebEvent(raw: RawEvent, base: { id: string; timestamp: number; selector: string | null }): SemanticEvent | null {
+function mapRrwebEvent(raw: RawEvent, base: { id: string; timestamp: number; selector: string | null }): SemanticEvent | SemanticEvent[] | null {
   // rrweb 事件 data 结构: { type: EventType, data: { source: IncrementalSource, ... } }
   // 内层 data 才是增量快照的实际数据
   const outer = raw.data as any;
@@ -59,24 +59,64 @@ function mapRrwebEvent(raw: RawEvent, base: { id: string; timestamp: number; sel
       if (total === 0) return null; // 过滤空 mutation
 
       const events: SemanticEvent[] = [];
-      if (adds.length > 0) {
-        events.push({ ...base, type: 'node_mounted', data: { count: adds.length, adds: adds.map((a: any) => ({ parentId: a.parentId, nodeId: a.node?.id })) } });
+
+      // textContent 赋值通常表现为同一父节点下的文本节点 remove + add。
+      // 将它还原成文本变化，避免把每帧的文本重建误报成 DOM 生命周期变化。
+      const textAdds = adds.filter((add: any) => add?.node?.type === 3);
+      const pairedTextAdds = textAdds.filter((add: any) =>
+        removes.some((remove: any) => remove?.parentId === add?.parentId),
+      );
+      if (pairedTextAdds.length > 0) {
+        events.push({
+          ...base,
+          type: 'text_changed',
+          data: {
+            count: pairedTextAdds.length,
+            changes: pairedTextAdds.map((add: any) => {
+              const replaced = removes.find((remove: any) => remove?.parentId === add?.parentId);
+              return {
+                parentId: add.parentId,
+                nodeId: add.node?.id,
+                replacedNodeId: replaced?.id,
+                value: String(add.node?.textContent ?? '').slice(0, 200),
+              };
+            }),
+          },
+        });
       }
-      if (removes.length > 0) {
-        events.push({ ...base, type: 'node_unmounted', data: { count: removes.length, removes: removes.map((r: any) => ({ parentId: r.parentId, nodeId: r.id })) } });
+
+      const pairedAddIds = new Set(pairedTextAdds.map((add: any) => add?.node?.id));
+      const pairedRemoveIds = new Set(
+        pairedTextAdds
+          .map((add: any) => removes.find((remove: any) => remove?.parentId === add?.parentId)?.id)
+          .filter((id: unknown): id is number => typeof id === 'number'),
+      );
+      const remainingAdds = adds.filter((add: any) => !pairedAddIds.has(add?.node?.id));
+      const remainingRemoves = removes.filter((remove: any) => !pairedRemoveIds.has(remove?.id));
+
+      if (remainingAdds.length > 0) {
+        events.push({ ...base, type: 'node_mounted', data: { count: remainingAdds.length, adds: remainingAdds.map((a: any) => ({ parentId: a.parentId, nodeId: a.node?.id })) } });
+      }
+      if (remainingRemoves.length > 0) {
+        events.push({ ...base, type: 'node_unmounted', data: { count: remainingRemoves.length, removes: remainingRemoves.map((r: any) => ({ parentId: r.parentId, nodeId: r.id })) } });
       }
       if (texts.length > 0) {
-        events.push({ ...base, type: 'text_changed', data: { count: texts.length, texts: texts.map((t: any) => ({ nodeId: t.id, value: t.value?.slice(0, 200) })) } });
+        events.push({ ...base, type: 'text_changed', data: { count: texts.length, texts: texts.map((t: any) => ({ nodeId: t.id, value: String(t.value ?? '').slice(0, 200) })) } });
       }
       if (attrs.length > 0) {
         const cleanAttrs = attrs.map((a: any) => {
-          const entry: Record<string, unknown> = { nodeId: a.id, key: a.key };
-          if (a.value !== undefined) entry.value = String(a.value).slice(0, 200);
+          const attributes = a.attributes && typeof a.attributes === 'object'
+            ? Object.fromEntries(Object.entries(a.attributes).map(([key, value]) => [
+              key,
+              typeof value === 'string' ? value.slice(0, 200) : value,
+            ]))
+            : {};
+          const entry: Record<string, unknown> = { nodeId: a.id, attributes };
           return entry;
         });
         events.push({ ...base, type: 'style_changed', data: { count: attrs.length, attributes: cleanAttrs } });
       }
-      return events[0]; // 返回第一个事件（delta 合并管线会处理后续）
+      return events;
     }
     case 1: // MouseMove
       return null; // 忽略鼠标移动
@@ -95,22 +135,29 @@ function mapRrwebEvent(raw: RawEvent, base: { id: string; timestamp: number; sel
   }
 }
 
-function mapFocusEvent(raw: RawEvent, base: { id: string; timestamp: number; selector: string | null }): SemanticEvent | null {
+function mapFocusEvent(raw: RawEvent, base: { id: string; timestamp: number; selector: string | null }): SemanticEvent | SemanticEvent[] | null {
   const data = raw.data as any;
   const changes = data?.changes as Record<string, { from: string; to: string }> | undefined;
 
   if (!changes || Object.keys(changes).length === 0) return null;
 
-  // 判断变化类型
+  const mapped: SemanticEvent[] = [];
   if ('visibility' in changes) {
-    return { ...base, type: 'visibility_changed', data: { from: changes.visibility.from, to: changes.visibility.to } };
+    mapped.push({ ...base, type: 'visibility_changed', data: { from: changes.visibility.from, to: changes.visibility.to } });
   }
   if ('rect' in changes) {
-    return { ...base, type: 'rect_changed', data: { from: changes.rect.from, to: changes.rect.to } };
+    mapped.push({ ...base, type: 'rect_changed', data: { from: changes.rect.from, to: changes.rect.to } });
   }
 
-  // 其他样式变化
-  return { ...base, type: 'style_changed', data: { changes } };
+  const styleChanges = Object.fromEntries(
+    Object.entries(changes).filter(([key]) => key.startsWith('style.') || key === 'animation'),
+  );
+  if (Object.keys(styleChanges).length > 0) {
+    mapped.push({ ...base, type: 'style_changed', data: { changes: styleChanges } });
+  }
+
+  if (mapped.length === 0) return null;
+  return mapped.length === 1 ? mapped[0] : mapped;
 }
 
 function mapAnimationEvent(raw: RawEvent, base: { id: string; timestamp: number; selector: string | null }): SemanticEvent | null {
@@ -119,10 +166,15 @@ function mapAnimationEvent(raw: RawEvent, base: { id: string; timestamp: number;
   if (!anim) return null;
 
   const state = anim.playState as string;
+  const currentTime = typeof anim.currentTime === 'number' ? anim.currentTime : 0;
+  const duration = typeof anim.duration === 'number' ? anim.duration : 0;
+  const progress = typeof anim.progress === 'number'
+    ? Math.max(0, Math.min(1, anim.progress))
+    : duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : null;
   let type: SemanticEventType;
   switch (state) {
     case 'running':
-      type = anim.currentTime === 0 ? 'animation_started' : 'animation_progressed';
+      type = currentTime <= 1 ? 'animation_started' : 'animation_progressed';
       break;
     case 'finished':
     case 'idle':
@@ -136,7 +188,14 @@ function mapAnimationEvent(raw: RawEvent, base: { id: string; timestamp: number;
     ...base,
     selector: anim.targetSelector ?? base.selector,
     type,
-    data: { name: anim.name, currentTime: anim.currentTime, duration: anim.duration },
+    data: {
+      name: anim.name,
+      currentTime,
+      duration,
+      delay: typeof anim.delay === 'number' ? anim.delay : 0,
+      progress,
+      currentIteration: typeof anim.currentIteration === 'number' ? anim.currentIteration : null,
+    },
   };
 }
 
@@ -177,6 +236,9 @@ export function compileWindow(
         expanded.push({
           ...raw,
           id: generateEventId(),
+          timestamp: typeof sample?.sampledAt === 'number' && Number.isFinite(sample.sampledAt)
+            ? sample.sampledAt
+            : raw.timestamp,
           type: 'sample',
           data: { animations: [sample] },
         });
@@ -187,9 +249,11 @@ export function compileWindow(
   }
 
   // 1. 映射原始事件为语义事件
-  const mapped = expanded
-    .map(raw => mapToSemantic(raw))
-    .filter((e): e is SemanticEvent => e !== null);
+  const mapped = expanded.flatMap(raw => {
+    const event = mapToSemantic(raw);
+    if (!event) return [];
+    return Array.isArray(event) ? event : [event];
+  });
 
   // 2. 通过 delta 合并管线
   const semanticEvents = compileDelta(mapped, focusSelectors);

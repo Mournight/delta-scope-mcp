@@ -46,6 +46,73 @@ describe.skipIf(skipIfNoBrowser)('聚焦引擎', () => {
     expect(config!.expandedNodes.length).toBeGreaterThan(0);
   });
 
+    it('SVG 根节点不应展开 defs 和全部绘图细节', async () => {
+    const { sessionManager } = await import('../../src/session/session-manager.js');
+    const svgSession = await sessionManager.create(true);
+
+    try {
+      await svgSession.page.setContent(`
+        <main>
+          <svg id="scene" viewBox="0 0 100 60">
+            <defs>
+              <linearGradient id="paint"><stop offset="0"/><stop offset="1"/></linearGradient>
+            </defs>
+            <g id="background"><rect width="100" height="60" fill="url(#paint)"/></g>
+            <g id="subject"><path d="M0 0h20v20H0z"/></g>
+            <text>状态</text>
+          </svg>
+        </main>
+      `);
+
+      const config = await focusSet(svgSession.id, svgSession.page, [
+        { mode: 'selector', selector: '#scene' },
+      ]);
+      const selectors = config.expandedNodes
+        .map(node => node.resolvedSelector)
+        .filter((selector): selector is string => !!selector);
+
+      expect(selectors.length).toBeLessThanOrEqual(5);
+      expect(selectors.every(selector => !/(defs|stop|linearGradient)/i.test(selector))).toBe(true);
+      expect(selectors).toContain('#background');
+      expect(selectors).toContain('#subject');
+    } finally {
+      await sessionManager.close(svgSession.id).catch(() => {});
+    }
+  });
+
+  it('多个 SVG 绘图组不应递归展开每个图元', async () => {
+    const { sessionManager } = await import('../../src/session/session-manager.js');
+    const svgSession = await sessionManager.create(true);
+
+    try {
+      await svgSession.page.setContent(`
+        <main>
+          <svg id="scene" viewBox="0 0 100 60">
+            <g id="wheel-a">${'<circle cx="20" cy="20" r="8"/>'.repeat(24)}</g>
+            <g id="wheel-b">${'<line x1="40" y1="20" x2="48" y2="28"/>'.repeat(24)}</g>
+            <g id="frame">${'<path d="M0 0h20v20H0z"/>'.repeat(24)}</g>
+            <g id="subject">${'<path d="M0 0h20v20H0z"/>'.repeat(24)}</g>
+          </svg>
+        </main>
+      `);
+
+      const config = await focusSet(svgSession.id, svgSession.page, [
+        { mode: 'selector', selector: '#wheel-a' },
+        { mode: 'selector', selector: '#wheel-b' },
+        { mode: 'selector', selector: '#frame' },
+        { mode: 'selector', selector: '#subject' },
+      ]);
+      const selectors = config.expandedNodes
+        .map(node => node.resolvedSelector)
+        .filter((selector): selector is string => !!selector);
+
+      expect(selectors.length).toBeLessThanOrEqual(8);
+      expect(selectors.every(selector => !/(circle|line|path):nth-of-type/i.test(selector))).toBe(true);
+    } finally {
+      await sessionManager.close(svgSession.id).catch(() => {});
+    }
+  });
+
   it('应清除聚焦', () => {
     const cleared = focusClear(sessionId);
     expect(cleared).toBe(true);

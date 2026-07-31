@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BrowserContext, ConsoleMessage, Page } from 'playwright';
@@ -17,17 +17,23 @@ export interface SamplingConfig {
   fps?: number;
 }
 
+export interface NormalizedSampling {
+  focus: number;
+  animation: number;
+  scroll: number;
+}
+
 /**
  * 规范化采样配置：fps 转为 ms
- * fps=60 → 17ms (rAF 逐帧)
- * fps=30 → 33ms (rAF 逐帧)
+ * fps=60 → 16.666ms (rAF 逐帧)
+ * fps=30 → 33.333ms (setInterval)
  * fps=10 → 100ms (setInterval)
  * fps=1  → 1000ms (setInterval)
  * 不传 → 使用默认值 (focus=100ms, animation=200ms, scroll=100ms)
  */
-function normalizeSampling(config?: SamplingConfig): { focus: number; animation: number; scroll: number } | undefined {
+export function normalizeSampling(config?: SamplingConfig): NormalizedSampling | undefined {
   if (!config?.fps) return undefined;
-  const ms = Math.round(1000 / config.fps);
+  const ms = 1000 / config.fps;
   return { focus: ms, animation: ms, scroll: ms };
 }
 import { createModuleLogger } from '../utils/logger.js';
@@ -48,13 +54,22 @@ interface SessionTimelineState {
   diagnosticsReady: boolean;
   runtimeUrl: string | null;
   samplingConfig?: SamplingConfig;
-  pullIntervalId?: ReturnType<typeof setInterval> | null;
+  pullTimerId?: ReturnType<typeof setTimeout> | null;
+  pullRunId: number;
+  pullInFlight?: Promise<void>;
+  runtimeRevision: string | null;
+  initScriptRevision: string | null;
 }
 
 const states = new Map<string, SessionTimelineState>();
 const exposedPages = new WeakSet<Page>();
 const initScriptContexts = new WeakSet<BrowserContext>();
-let injectBundleSourceCache: string | null | undefined;
+type InjectBundle = { source: string; revision: string };
+let injectBundleCache: InjectBundle | null | undefined;
+
+function isDevelopmentMode(): boolean {
+  return process.env.DELTA_SCOPE_DEV === '1';
+}
 
 function getState(sessionId: string): SessionTimelineState {
   let state = states.get(sessionId);
@@ -66,21 +81,58 @@ function getState(sessionId: string): SessionTimelineState {
       initScriptReady: false,
       diagnosticsReady: false,
       runtimeUrl: null,
+      runtimeRevision: null,
+      initScriptRevision: null,
+      pullRunId: 0,
     };
     states.set(sessionId, state);
   }
   return state;
 }
 
-function getInjectBundleSource(): string {
-  if (injectBundleSourceCache !== undefined) {
-    if (!injectBundleSourceCache) {
-      throw new Error('未找到 inject-bundle.js，请先运行 npm run build:inject');
+async function getInjectBundle(): Promise<InjectBundle> {
+  const currentDir = dirname(fileURLToPath(import.meta.url));
+  if (isDevelopmentMode()) {
+    const sourceRoot = resolve(currentDir, '..', 'runtime', 'inject');
+    const entryPoint = resolve(sourceRoot, 'bootstrap.ts');
+    const sourceFiles = [
+      'bootstrap.ts', 'animations.ts', 'bridge.ts', 'css-selector.ts',
+      'focus-observer.ts', 'perf.ts', 'rrweb-recorder.ts',
+    ].map(file => resolve(sourceRoot, file));
+    const revision = sourceFiles.map(file => {
+      const stat = statSync(file);
+      return `${file}:${stat.mtimeMs}:${stat.size}`;
+    }).join('|');
+
+    if (injectBundleCache && injectBundleCache.revision === revision) {
+      return injectBundleCache;
     }
-    return injectBundleSourceCache;
+
+    const { build } = await import('esbuild');
+    const result = await build({
+      entryPoints: [entryPoint],
+      bundle: true,
+      format: 'iife',
+      write: false,
+      platform: 'browser',
+      target: 'es2020',
+      external: [],
+      minify: false,
+      sourcemap: false,
+    });
+    const output = result.outputFiles?.[0]?.text;
+    if (!output) throw new Error('开发模式无法生成 inject bundle');
+    injectBundleCache = { source: output, revision };
+    return injectBundleCache;
   }
 
-  const currentDir = dirname(fileURLToPath(import.meta.url));
+  if (injectBundleCache !== undefined) {
+    if (!injectBundleCache) {
+      throw new Error('未找到 inject-bundle.js，请先运行 npm run build:inject');
+    }
+    return injectBundleCache;
+  }
+
   const candidates = [
     resolve(currentDir, '..', 'inject-bundle.js'),
     resolve(currentDir, '..', '..', 'dist', 'inject-bundle.js'),
@@ -89,12 +141,12 @@ function getInjectBundleSource(): string {
 
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
-      injectBundleSourceCache = readFileSync(candidate, 'utf-8');
-      return injectBundleSourceCache;
+      injectBundleCache = { source: readFileSync(candidate, 'utf-8'), revision: candidate };
+      return injectBundleCache;
     }
   }
 
-  injectBundleSourceCache = null;
+  injectBundleCache = null;
   throw new Error('未找到 inject-bundle.js，请先运行 npm run build:inject');
 }
 
@@ -106,8 +158,8 @@ function appendRawEvent(
   sessionId: string,
   event: Omit<RawEvent, 'id' | 'timestamp'> & { timestamp?: number },
 ): void {
-  const state = getState(sessionId);
-  if (!state.window || state.window.status !== 'recording') return;
+  const state = states.get(sessionId);
+  if (!state || !state.window || state.window.status !== 'recording') return;
 
   state.window.rawEvents.push({
     id: generateEventId(),
@@ -217,31 +269,49 @@ async function ensureBinding(session: SessionContext, state: SessionTimelineStat
   state.bindingReady = true;
 }
 
-async function ensureInitScript(session: SessionContext, state: SessionTimelineState): Promise<void> {
-  if (!initScriptContexts.has(session.context)) {
-    await session.context.addInitScript({ content: getInjectBundleSource() });
+async function ensureInitScript(
+  session: SessionContext,
+  state: SessionTimelineState,
+  bundle: InjectBundle,
+): Promise<void> {
+  const shouldAdd = !initScriptContexts.has(session.context) ||
+    (isDevelopmentMode() && state.initScriptRevision !== bundle.revision);
+  if (shouldAdd) {
+    await session.context.addInitScript({ content: bundle.source });
     initScriptContexts.add(session.context);
+    state.initScriptRevision = bundle.revision;
   }
   state.initScriptReady = true;
 }
 
 async function ensureRuntimeOnPage(session: SessionContext, state: SessionTimelineState): Promise<void> {
+  const bundle = await getInjectBundle();
   await ensureBinding(session, state);
-  await ensureInitScript(session, state);
+  await ensureInitScript(session, state, bundle);
 
   const hasApi = await session.page.evaluate(() => {
     return typeof (globalThis as any).__deltaScope?.startRecording === 'function';
   }).catch(() => false);
 
-  if (!hasApi) {
-    const bundleSource = getInjectBundleSource();
+  const shouldReloadRuntime = !hasApi ||
+    (isDevelopmentMode() && state.runtimeRevision !== bundle.revision);
+  if (shouldReloadRuntime) {
+    if (hasApi && isDevelopmentMode()) {
+      await session.page.evaluate(() => {
+        (globalThis as any).__deltaScope?.stopRecording?.();
+      }).catch(() => {});
+    }
     try {
-      await session.page.addScriptTag({ content: bundleSource });
+      await session.page.addScriptTag({ content: bundle.source });
     } catch {
       await session.page.evaluate((code) => {
         (0, eval)(code);
-      }, bundleSource);
+      }, bundle.source);
     }
+    state.runtimeRevision = bundle.revision;
+  } else if (state.runtimeRevision === null) {
+    // 页面可能由 init script 提前注入；首次确认 API 后记录当前 bundle 版本。
+    state.runtimeRevision = bundle.revision;
   }
 
   state.runtimeUrl = session.page.url();
@@ -286,6 +356,7 @@ async function applyFocusTargets(session: SessionContext): Promise<void> {
     const api = (globalThis as any).__deltaScope;
     if (!api) return;
     api.clearFocusTargets?.();
+    api.setFocusedSelectors?.(selectors);
     for (const selector of selectors) {
       api.addFocusTargets?.(selector, watchFields);
     }
@@ -321,6 +392,11 @@ async function persistCompiledArtifacts(session: SessionContext, window: Timelin
   store.writeJson('compiled', 'timeline.json', window);
   store.writeJson('compiled', 'anomalies.json', window.anomalies);
   store.writeJson('compiled', 'keyframes.json', getState(session.id).keyframes);
+}
+
+function getAnimationSampleTimestamp(sample: unknown): number | undefined {
+  const value = (sample as { sampledAt?: unknown } | null)?.sampledAt;
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
 export class TimelineManager {
@@ -364,25 +440,58 @@ export class TimelineManager {
     await captureAndRememberKeyframe(session, 'start');
     log.info('时间窗开始录制: %s (%s)', window.id, session.id);
 
-    // 启动拉模式循环：定时从浏览器拉取动画缓冲区
-    const pullIntervalMs = 100; // 每 100ms 拉取一次
-    state.pullIntervalId = setInterval(async () => {
-      try {
-        if (!state.window || state.window.status !== 'recording') return;
-        const buffer = await session.page.evaluate(() => {
-          return (globalThis as any).__deltaScope?.pullAnimationBuffer?.() ?? [];
-        }).catch(() => []);
-        if (Array.isArray(buffer) && buffer.length > 0) {
-          for (const sample of buffer) {
-            appendRawEvent(session.id, {
-              source: 'animation',
-              type: 'sample',
-              data: { animations: [sample] },
-            });
+    // 启动拉模式循环：定时从浏览器拉取动画缓冲区。
+    // 使用串行 setTimeout，避免 page.evaluate 较慢时出现重叠拉取。
+    const pullIntervalMs = Math.min(100, Math.max(16, normalizedSampling?.animation ?? 100));
+    let pullInFlight = false;
+    state.pullRunId += 1;
+    const pullRunId = state.pullRunId;
+    const schedulePull = () => {
+      state.pullTimerId = setTimeout(() => {
+        const promise = pull();
+        state.pullInFlight = promise;
+        void promise.then(
+          () => { if (state.pullInFlight === promise) state.pullInFlight = undefined; },
+          () => { if (state.pullInFlight === promise) state.pullInFlight = undefined; },
+        );
+      }, pullIntervalMs);
+    };
+    const pull = async () => {
+      if (state.pullRunId !== pullRunId || !state.window || state.window.status !== 'recording') return;
+      if (!pullInFlight) {
+        pullInFlight = true;
+        try {
+          const buffer = await session.page.evaluate(() => {
+            return (globalThis as any).__deltaScope?.pullAnimationBuffer?.() ?? [];
+          }).catch(() => []);
+          if (state.pullRunId === pullRunId && state.window?.status === 'recording' && Array.isArray(buffer)) {
+            for (const sample of buffer) {
+              appendRawEvent(session.id, {
+                timestamp: getAnimationSampleTimestamp(sample),
+                source: 'animation',
+                type: 'sample',
+                data: { animations: [sample] },
+              });
+            }
           }
+        } catch {
+          // 页面关闭或导航期间，下一次时间窗会重新建立采集器。
+        } finally {
+          pullInFlight = false;
         }
-      } catch { /* ignore */ }
-    }, pullIntervalMs);
+      }
+      if (state.pullRunId === pullRunId && state.window?.status === 'recording') {
+        schedulePull();
+      }
+    };
+    state.pullTimerId = setTimeout(() => {
+      const promise = pull();
+      state.pullInFlight = promise;
+      void promise.then(
+        () => { if (state.pullInFlight === promise) state.pullInFlight = undefined; },
+        () => { if (state.pullInFlight === promise) state.pullInFlight = undefined; },
+      );
+    }, 0);
 
     return window;
   }
@@ -392,11 +501,13 @@ export class TimelineManager {
     if (!state.window || state.window.status !== 'recording') return;
 
     const currentUrl = session.page.url();
+    const currentBundle = isDevelopmentMode() ? await getInjectBundle() : null;
     const hasApi = await session.page.evaluate(() => {
       return typeof (globalThis as any).__deltaScope?.startRecording === 'function';
     }).catch(() => false);
 
-    if (state.runtimeUrl === currentUrl && hasApi) return;
+    const bundleChanged = currentBundle !== null && state.runtimeRevision !== currentBundle.revision;
+    if (state.runtimeUrl === currentUrl && hasApi && !bundleChanged) return;
 
     await ensureRuntimeOnPage(session, state);
     await applyFocusTargets(session);
@@ -443,11 +554,14 @@ export class TimelineManager {
       (globalThis as any).__deltaScope?.stopRecording?.();
     }).catch(() => {});
 
-    // 停止拉模式循环
-    if (state.pullIntervalId) {
-      clearInterval(state.pullIntervalId);
-      state.pullIntervalId = null;
+    // 停止拉模式循环，并等待已经发出的最后一次浏览器读取。
+    state.pullRunId += 1;
+    if (state.pullTimerId) {
+      clearTimeout(state.pullTimerId);
+      state.pullTimerId = null;
     }
+    await state.pullInFlight?.catch(() => {});
+    state.pullInFlight = undefined;
 
     // 最后一次拉取剩余数据
     try {
@@ -457,6 +571,7 @@ export class TimelineManager {
       if (Array.isArray(remaining) && remaining.length > 0) {
         for (const sample of remaining) {
           appendRawEvent(session.id, {
+            timestamp: getAnimationSampleTimestamp(sample),
             source: 'animation',
             type: 'sample',
             data: { animations: [sample] },
@@ -469,17 +584,25 @@ export class TimelineManager {
     window.endTime = unixTimeMs();
     window.status = 'compiling';
 
-    const focusSelectors = getFocusSelectors(session.id);
-    const { semanticEvents, compactSummary } = compileWindow(window, focusSelectors);
-    const anomalies = runAllAnomalyDetectors(semanticEvents);
+    try {
+      const focusSelectors = getFocusSelectors(session.id);
+      const { semanticEvents, compactSummary } = compileWindow(window, focusSelectors);
+      const anomalies = runAllAnomalyDetectors(semanticEvents);
 
-    window.semanticEvents = semanticEvents;
-    window.anomalies = anomalies;
-    window.summary = compactSummary;
-    window.keyframeRefs = state.keyframes.map(item => item.filePath);
-    window.status = 'done';
+      window.semanticEvents = semanticEvents;
+      window.anomalies = anomalies;
+      window.summary = compactSummary;
+      window.keyframeRefs = state.keyframes.map(item => item.filePath);
+      window.status = 'done';
 
-    await persistCompiledArtifacts(session, window);
+      await persistCompiledArtifacts(session, window);
+    } catch (error) {
+      window.status = 'failed';
+      window.error = error instanceof Error ? error.message : String(error);
+      await persistCompiledArtifacts(session, window).catch(() => {});
+      log.error('时间窗编译失败: %s - %s', window.id, window.error);
+      throw error;
+    }
     log.info('时间窗编译完成: %s (%d raw / %d semantic)', window.id, window.rawEvents.length, window.semanticEvents.length);
     return window;
   }
@@ -518,6 +641,12 @@ export class TimelineManager {
   }
 
   clearSession(sessionId: string): void {
+    const state = states.get(sessionId);
+    if (state) {
+      state.pullRunId += 1;
+      if (state.pullTimerId) clearTimeout(state.pullTimerId);
+      state.pullTimerId = null;
+    }
     states.delete(sessionId);
   }
 

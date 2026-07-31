@@ -29,8 +29,8 @@ npm test
 # 型チェック
 npm run typecheck
 
-# サービス起動（開発モード）
-npm start
+# サービス起動（ローカルソース開発）
+npm run start:dev
 ```
 
 ## MCP クライアント設定
@@ -183,20 +183,26 @@ npx playwright install chromium
 
 #### 2. MCP クライアント設定
 
-**ホットリロード（開発推奨）** — `tsx --watch` でソース変更時に自動再起動：
+**開発時のプロセス内リロード（推奨）** — ソース入口を `DELTA_SCOPE_DEV=1` で起動：
 
 ```json
 {
   "mcpServers": {
     "delta-scope-dev": {
       "command": "npx",
-      "args": ["tsx", "--watch", "/absolute/path/to/delta-scope/src/index.ts"]
+      "args": ["--no-install", "tsx", "/absolute/path/to/delta-scope/src/index.ts"],
+      "env": { "DELTA_SCOPE_DEV": "1" },
+      "cwd": "/absolute/path/to/delta-scope"
     }
   }
 }
 ```
 
-再起動後、クライアントは自動または手動で再接続（Cursor: パネルの再起動ボタン、Claude Code: `/mcp` → restart、VS Code / Kiro: 通常自動）。
+`cwd` は MCP プロトコルのフィールドではなく、ホストがプロセスを起動するときのフィールドです。ホストによっては無視されるため、ソース入口は絶対パスにし、対応している場合は `cwd` をリポジトリのルートに設定してください。`--no-install` はローカルにインストールされた `tsx` を強制し、デバッグ中に別バージョンをダウンロードするのを防ぎます。
+
+同じ stdio プロセス内でツールの callback・説明・schema を更新し、`tools/list_changed` を送信します。サービスプロセスは再起動せず、既存のブラウザーセッションも保持します。ただし `tools/list_changed` はサーバーからの通知にすぎず、ホストが `tools/list` を再取得して古い schema キャッシュを破棄するかはホスト次第です。ホストが古い定義を保持する場合、サーバーからホスト側キャッシュを強制置換することはできません。無人デバッグでは、ツールリストを即時更新できるホスト、または明示的な更新機構を使用してください。
+
+開発時のリロード対象は `src/server/register-tools.ts` と `src/server/schemas.ts` のツール登録層です。ブラウザー inject bundle は、次のページマウントまたは録画初期化でソース変更を検出したときに再構築されます。`timeline/` や `map/` などの状態を持つ通常の業務モジュールは、同一プロセスでの即時リロードを保証しません。公開 npm の `npx -y delta-scope` はソースのホットリロードではないため、npm のバージョンを更新してクライアントからサービスを再起動してください。
 
 **ビルドモード** — 本番に近い動作、変更後に手動 `npm run build` が必要：
 
@@ -388,9 +394,9 @@ src/
 
 | パラメータ | デフォルト | 範囲 | 説明 |
 |-----------|-----------|------|------|
-| `fps` | ~5fps | 1-60 | サンプリングフレームレート（整数）。高fpsでは rAF 逐フレーム+バッチ最適化が自動有効化 |
+| `fps` | アニメーション約 5fps | 1-60 | 目標サンプリングレート（整数）。60 は可能な限り rAF で取得し、観測可能な変化だけを記録。1-59 はタイマー方式。実際のサンプル数はリフレッシュレート、ページの可視性、負荷、アニメーション種別に依存 |
 
-省略時はデフォルト値（約 5fps）を使用。
+省略時は低負荷のデフォルト値（アニメーション約 5fps、フォーカスとスクロールは各自のデフォルト間隔）を使用。無限ループの CSS/WAAPI アニメーションでは、現在の反復内の `progress` と `currentIteration` を delta に含めます。`timeline_get_delta` は圧縮された意味キーポイントを返します。raw の各サンプルを確認する場合は `timeline_export_bundle` を呼び、`timeline.rawEvents` を確認してください。ページ全体や `body` をフォーカスすると raw bundle が急速に大きくなるため、本番デバッグでは具体的なアニメーション対象に絞ってください。
 
 ### アニメーション追跡メカニズム
 
@@ -398,18 +404,16 @@ DeltaScope は 2 つの独立したメカニズムでアニメーションを追
 
 | メカニズム | セマンティックイベント | 用途 | 原理 |
 |-----------|---------------------|------|------|
-| アニメーションオブザーバー | `animation_started` / `animation_progressed` / `animation_finished` | CSS transition、Web Animations API | `document.getAnimations()` で `playState` と `currentTime` をサンプリング |
-| フォーカスオブザーバー | `rect_changed` / `style_changed` | CSS @keyframes アニメーション、JS rAF/setInterval | `getBoundingClientRect()` + `getComputedStyle()` でフォーカス要素をポーリング |
+| アニメーションオブザーバー | `animation_started` / `animation_progressed` / `animation_finished` | CSS transition、CSS @keyframes、ブラウザーが公開する Web Animations API | `document.getAnimations()` で `playState`、`currentTime`、対象 selector をサンプリング。raw サンプルは export bundle に残し、delta はキーポイントと異常な間隔を残す |
+| フォーカスオブザーバー | `rect_changed` / `style_changed` | JS rAF/setInterval、または `document.getAnimations()` に公開されないアニメーションや描画 | `getBoundingClientRect()` + `getComputedStyle()` でフォーカス要素を監視。対象とフィールドは `focus_set` に追加する |
 
-**41種のアニメーションシナリオを検証済み**（9カテゴリ）：
+### SVG フォーカス範囲
 
-- CSS @keyframes：transform / opacity / size / color / borderRadius / boxShadow / gradient / filter / clipPath
-- CSS transition：transform / opacity / color / size / shadow / borderRadius / multi-property
-- CSS timing：steps() / cubic-bezier / alternate / reverse / multiple / stagger
-- Web Animations API：rotate / translate / scale / opacity / multi-property / composite
-- JS rAF ループ：textContent / style.transform / style.width / style.opacity
-- setInterval：style.width
-- SVG：`<animate>` / `<animateTransform>`
+`<svg>` ルートをフォーカスすると、最初の可視レイヤーだけを展開します。SVG 描画グループをフォーカスすると、グループの変換と親/兄弟コンテキストを監視し、すべての `path`、`circle`、`line` を 60fps の属性監視対象へ再帰的に追加しません。子孫アニメーションは、対象の包含関係フィルターを通じてアニメーションオブザーバーの対象に残ります。個別の図形を調べる場合は、その図形を直接フォーカスするか、`relation=children` を明示してください。
+
+### 本番診断の範囲
+
+DeltaScope はブラウザーから観測できる DOM、ジオメトリ、スタイル、アニメーション、ユーザー操作、パフォーマンスイベントを記録します。`timeline_get_delta` は圧縮された意味変化を返し、`timeline_get_keyframes` は開始・操作・停止キーフレームのファイルインデックスを返します。`timeline_export_bundle` では完全な raw サンプルを出力できます。視覚的な不具合では、`element_inspect` の `rect`、`styles`、`animations` とキーフレーム画像を比較してください。`timeline_get_anomalies` が空でも、現在の記録ウィンドウで定義済みの異常が検出されなかったことを示すだけで、ページの見た目が正しいことは保証しません。
 
 > rrweb はグローバル DOM 増分（ノード追加/削除、テキスト変更、スクロール、ビューポート変更）を第3のデータチャネルとして同時に記録。
 
