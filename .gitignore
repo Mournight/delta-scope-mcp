@@ -1,6 +1,6 @@
 node_modules/
 dist/
-.artifacts/
+.deltascope/
 *.log
 .env
 .env.*
@@ -8,3 +8,4 @@ tests/integration/logs/
 .kilo/
 .kilocode/
 product-video/
+videos/

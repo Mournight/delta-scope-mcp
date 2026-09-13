@@ -417,6 +417,18 @@ DeltaScope はブラウザーから観測できる DOM、ジオメトリ、ス�
 
 > rrweb はグローバル DOM 増分（ノード追加/削除、テキスト変更、スクロール、ビューポート変更）を第3のデータチャネルとして同時に記録。
 
+## 成果物ディレクトリとバージョン管理
+
+DeltaScope は起動ディレクトリ（cwd）配下の `.deltascope/sessions/<session-id>/` に timeline / anomalies / キーフレーム画像 / bundle 等を出力します。録画に応じてファイル数とサイズが急速に増加します。
+
+**git の追跡爆発を防ぐため、必ず ignore に追加してください：**
+
+```gitignore
+.deltascope/
+```
+
+> 自分のプロジェクトで DeltaScope を使う場合は、そのプロジェクトの `.gitignore` に上記の1行を追加してください。本リポジトリの `.gitignore` はデフォルトで `.deltascope/` を無視します。
+
 ## ライセンス
 
 [MIT](https://opensource.org/licenses/MIT) © 2025 1deaaa

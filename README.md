@@ -403,6 +403,18 @@ DeltaScope 记录浏览器可观测的 DOM、几何、样式、动画、用户�
 
 > rrweb 同步记录全局 DOM 增量（节点增删、文本变化、滚动、视口变化），作为第三条数据通道。
 
+## 产物目录与版本控制
+
+DeltaScope 运行会在启动目录（cwd）下生成 `.deltascope/sessions/<session-id>/`，存放 timeline / anomalies / 关键帧截图 / bundle 等产物，文件数量和体积会随录制快速增长。
+
+**必须把它加入版本控制忽略规则，防止 git 跟踪文件大爆炸：**
+
+```gitignore
+.deltascope/
+```
+
+> 在你自己的项目里使用 DeltaScope 时，请在该项目的 `.gitignore` 中加上上面这一行。本仓库自带的 `.gitignore` 已默认忽略 `.deltascope/`。
+
 ## License
 
 [MIT](https://opensource.org/licenses/MIT) © 2025 1deaaa

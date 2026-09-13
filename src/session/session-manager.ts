@@ -13,7 +13,7 @@ import { attachToExisting } from './attach.js';
 
 const log = createModuleLogger('session-manager');
 
-const ARTIFACTS_ROOT = join(process.cwd(), '.artifacts', 'sessions');
+const ARTIFACTS_ROOT = join(process.cwd(), '.deltascope', 'sessions');
 
 export class SessionManager {
   private sessions = new Map<string, SessionContext>();

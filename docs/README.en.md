@@ -417,6 +417,18 @@ DeltaScope records browser-observable DOM, geometry, style, animation, user-acti
 
 > rrweb simultaneously records global DOM mutations (node add/remove, text changes, scroll, viewport resize) as a third data channel.
 
+## Artifact Directory and Version Control
+
+DeltaScope writes runtime output to `.deltascope/sessions/<session-id>/` under the launch directory (cwd): timelines, anomalies, keyframe screenshots, bundles, etc. File count and size grow quickly with recording.
+
+**You must add it to your ignore rules to avoid a git tracking explosion:**
+
+```gitignore
+.deltascope/
+```
+
+> When using DeltaScope in your own project, add the line above to that project's `.gitignore`. This repository's `.gitignore` already ignores `.deltascope/` by default.
+
 ## License
 
 [MIT](https://opensource.org/licenses/MIT) © 2025 1deaaa

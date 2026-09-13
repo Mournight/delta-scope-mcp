@@ -386,7 +386,7 @@ const page = context.pages()[0];
 
 ### 存储
 
-每个 session 创建时自动建目录：`.artifacts/sessions/<session-id>/`
+每个 session 创建时自动建目录：`.deltascope/sessions/<session-id>/`
 
 ### 验收
 
@@ -735,7 +735,7 @@ page_map / focus subscription / rrweb events / focus-observer samples / animatio
 ### 输出三层
 
 #### Layer 1：raw（不直接给模型）
-原始记录，按时间排序存储到 `.artifacts/sessions/<id>/raw/`
+原始记录，按时间排序存储到 `.deltascope/sessions/<id>/raw/`
 
 #### Layer 2：semantic（模型主消费通道）
 统一语义事件类型：
@@ -888,7 +888,7 @@ return {
 ### 目录结构
 
 ```text
-.artifacts/
+.deltascope/
   sessions/
     <session-id>/
       metadata.json               # 会话元信息

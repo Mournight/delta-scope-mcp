@@ -1,6 +1,6 @@
 {
   "name": "delta-scope",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "description": "Enable text-only LLMs to parse and understand frontend animations — MCP server for dynamic UI debugging without vision input",
   "type": "module",
   "main": "dist/index.js",
